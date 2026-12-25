@@ -44,7 +44,7 @@ const TEXT = {
     sameOk:'Sedí!', sameNo:'Toto miesto to nie je.', sameNear:'Skoro!', tip_closer:'Choď bližšie.', tip_farther:'Choď ďalej.', tip_left:'Namier viac doľava.', tip_right:'Namier viac doprava.', tip_up:'Namier vyššie.', tip_down:'Namier nižšie.', tip_level:'Vyrovnaj telefón.', tip_turn:'Otoč telefón na druhú stranu.', tip_none:'Skús to znova, drž telefón pokojne.',
     raceDone:'Máš všetky!', raceEnded:'Koniec hry', finalTime:'Výsledný čas', foundN:'Nájdené', rawTime:'Čas', starBonus:'Hviezdy', starsOf:n=>`Hviezdy: ${n} z 3`, fewerNote:'Pri porovnaní vyhráva ten, kto má viac nájdených. Až potom rozhoduje čas.', foundAt:x=>`Nájdená v čase ${x}`, notFound:'Nenájdená', original:'Originál', yours:'Tvoja fotka',
     again:'Hrať znova', againAsk:'Hrať znova? Tento výsledok sa zmaže.', replaceRace:'Otvoriť novú hru? Rozohraná sa stratí.', openRace:'Otvoriť hru', resumeRace:'Pokračovať v hre', showResult:'Zobraziť výsledok',
-    improve:'📷 Vylepšiť', improveKept:'Nebolo to lepšie, ostáva predošlý pokus.', finish:'Dokončiť', finishNote:x=>`Všetky fotky sú nájdené. Ak poslednú nevylepšíš, platí čas ${x}.`,
+    improve:'🔍 Vylepšiť', improveHow:'Pozri sa lepšie. Stojíš na tom istom mieste, v rovnakej výške a pod rovnakým uhlom?', keepShot:'Nechať tak', improveKept:'Nebolo to lepšie, ostáva predošlý pokus.', finish:'Dokončiť', finishNote:x=>`Všetky fotky sú nájdené. Ak poslednú nevylepšíš, platí čas ${x}.`,
     version:n=>`Verzia ${n}`,
   },
   en: {
@@ -91,7 +91,7 @@ const TEXT = {
     sameOk:'It matches!', sameNo:'This is not the place.', sameNear:'Almost!', tip_closer:'Move closer.', tip_farther:'Move back.', tip_left:'Aim more to the left.', tip_right:'Aim more to the right.', tip_up:'Aim higher.', tip_down:'Aim lower.', tip_level:'Hold the phone level.', tip_turn:'Turn the phone the other way.', tip_none:'Try again and hold the phone still.',
     raceDone:'You found them all!', raceEnded:'Game over', finalTime:'Final time', foundN:'Found', rawTime:'Time', starBonus:'Stars', starsOf:n=>`Stars: ${n} of 3`, fewerNote:'When you compare, whoever found more wins. Time only decides after that.', foundAt:x=>`Found at ${x}`, notFound:'Not found', original:'Original', yours:'Your photo',
     again:'Play again', againAsk:'Play again? This result will be deleted.', replaceRace:'Open a new game? The one in progress will be lost.', openRace:'Open the game', resumeRace:'Continue the game', showResult:'Show the result',
-    improve:'📷 Improve', improveKept:'That was not better, the earlier shot stays.', finish:'Finish', finishNote:x=>`You found all the photos. If you do not improve the last one, your time is ${x}.`,
+    improve:'🔍 Improve', improveHow:'Look closer. Are you in the same spot, at the same height and at the same angle?', keepShot:'Leave it', improveKept:'That was not better, the earlier shot stays.', finish:'Finish', finishNote:x=>`You found all the photos. If you do not improve the last one, your time is ${x}.`,
     version:n=>`Version ${n}`,
   },
   ru: {
@@ -138,7 +138,7 @@ const TEXT = {
     sameOk:'Совпало!', sameNo:'Это не то место.', sameNear:'Почти!', tip_closer:'Подойдите ближе.', tip_farther:'Отойдите дальше.', tip_left:'Наведите левее.', tip_right:'Наведите правее.', tip_up:'Наведите выше.', tip_down:'Наведите ниже.', tip_level:'Выровняйте телефон.', tip_turn:'Поверните телефон другой стороной.', tip_none:'Попробуйте ещё раз, держите телефон ровно.',
     raceDone:'Все фото найдены!', raceEnded:'Игра окончена', finalTime:'Итоговое время', foundN:'Найдено', rawTime:'Время', starBonus:'Звёзды', starsOf:n=>`Звёзды: ${n} из 3`, fewerNote:'При сравнении побеждает тот, кто нашёл больше. Время решает только потом.', foundAt:x=>`Найдено на ${x}`, notFound:'Не найдено', original:'Оригинал', yours:'Ваше фото',
     again:'Играть снова', againAsk:'Играть снова? Этот результат будет удалён.', replaceRace:'Открыть новую игру? Начатая пропадёт.', openRace:'Открыть игру', resumeRace:'Продолжить игру', showResult:'Показать результат',
-    improve:'📷 Улучшить', improveKept:'Лучше не стало, остаётся прежний снимок.', finish:'Завершить', finishNote:x=>`Все фото найдены. Если не улучшать последнее, засчитывается время ${x}.`,
+    improve:'🔍 Улучшить', improveHow:'Присмотритесь. Вы стоите на том же месте, на той же высоте и под тем же углом?', keepShot:'Оставить так', improveKept:'Лучше не стало, остаётся прежний снимок.', finish:'Завершить', finishNote:x=>`Все фото найдены. Если не улучшать последнее, засчитывается время ${x}.`,
     version:n=>`Версия ${n}`,
   },
 };

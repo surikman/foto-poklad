@@ -86,7 +86,7 @@ small{display:flex;align-items:center;gap:5px;font-size:15px;line-height:1.4;col
 </style></head><body><main><header class="top"><div id="nav" hidden></div><h1>Foto poklad</h1><div id="hl" class="hl" hidden></div></header><div id="app"></div></main>
 <script src="i18n.js"></script><script src="match.js"></script><script src="qr.js"></script><script src="jsqr.js"></script><script src="share.js"></script>
 <script>
-const VERSION=17,app=document.getElementById('app');
+const VERSION=18,app=document.getElementById('app');
 // S = hraná hra a obrazovka; games = moje hry, každá má v databáze vlastný záznam
 let S={game:[],found:{},screen:'home',cur:null,gid:null},games=[],cvr=null,busy=false,msg='',last=null,good=false,pos=null,watch=null,fixes=[],weak=false,lvl=null;
 // IndexedDB: fotky sa do localStorage nemusia zmestiť
@@ -178,7 +178,7 @@ const BONUS=1e4,LOCK=5000,FAR=80;
 const kindOf=x=>x?.kind==='same'?'same':'treasure';
 const playScreen=()=>same(S)?'race':'list';
 let lock=0;
-function resetRace(){S.t0=S.end=null;S.queue=[];S.shots={};S.redo=null;lock=0}
+function resetRace(){S.t0=S.end=null;S.queue=[];S.shots={};S.redo=null;S.fix=false;lock=0}
 function startRace(){S.found={};S.order=null;resetRace();S.queue=order().slice();S.cur=S.queue[0];S.t0=Date.now();last=null;lvl=null;save();render();scrollTo(0,0)}
 // preskočená fotka sa vráti na náhodné miesto, ale nikdy nie hneď ako ďalšia
 function skip(){if(S.queue.length<2)return;const i=S.queue.shift();S.queue.splice(1+Math.floor(Math.random()*S.queue.length),0,i);S.cur=S.queue[0];S.redo=null;last=null;lvl=null;msg='';save();render();scrollTo(0,0)}
@@ -186,10 +186,10 @@ function endRace(at=Date.now()){S.end=at;S.cur=null;S.redo=null;last=null;save()
 // čas platí od odfotenia, spracovanie v pomalšom telefóne sa neráta
 async function shootSame(f){const at=Date.now(),t=S.game[S.cur],photo=await shrink(f),r=await sameShot(t.photo,photo);
  const away=S.gmode==='out'&&t.gps&&pos&&dist(pos,t.gps)>FAR+t.gps.acc;
- if(r.ok&&!away){S.found[S.cur]=true;S.shots[S.cur]={photo,stars:r.stars,tip:r.tip,at:at-S.t0};S.redo=r.stars<3?S.cur:null;S.queue.shift();S.cur=S.queue[0]??null;last={ok:true,photo,stars:r.stars};lvl=null;if(!S.queue.length&&S.redo==null)endRace(at);scrollTo(0,0);return}
+ if(r.ok&&!away){S.found[S.cur]=true;S.shots[S.cur]={photo,stars:r.stars,tip:r.tip,at:at-S.t0};S.redo=r.stars<3?S.cur:null;S.fix=false;S.queue.shift();S.cur=S.queue[0]??null;last={ok:true,photo,stars:r.stars};lvl=null;if(!S.queue.length&&S.redo==null)endRace(at);scrollTo(0,0);return}
  S.redo=null;
  lock=Date.now()+LOCK;last={photo,tip:r.near&&!away?r.tip||'':null}}
-// Vylepšiť: naposledy uznaná fotka (S.redo) sa dá odfotiť znova, čas beží a ostáva lepší pokus.
+// Vylepšiť: naposledy uznaná fotka (S.redo) sa dá odfotiť znova; S.fix = hráč najprv vidí celý originál, čas beží a ostáva lepší pokus.
 // Pri úplne poslednej fotke rozhoduje aj čas, preto sa berie pokus s lepším výsledným časom.
 const net=x=>x.at-x.stars*BONUS;
 async function improve(f){const at=Date.now()-S.t0,i=S.redo,old=S.shots[i],end=!S.queue.length,photo=await shrink(f),r=await sameShot(S.game[i].photo,photo);
@@ -217,9 +217,10 @@ function raceScreen(put){
  const t=S.game[S.cur];
  put(el('div',{className:'bar'},el('span',{className:'clock',id:'clock',textContent:clock(Date.now()-S.t0)}),el('span',{textContent:t_('foundOf',n,m)})));
  const rd=S.shots[S.redo];
- if(rd){const im=(src,alt)=>el('img',{className:'th',src,alt}),e=el('div',{className:'card stack'},el('div',{className:'row'},im(S.game[S.redo].photo,t_('original')),im(rd.photo,t_('yours')),el('div',{className:'t'},el('b',{textContent:t_('sameOk')}),' ',starRow(rd.stars),el('small',{textContent:last?.kept?t_('improveKept'):t_('tip_'+(rd.tip||'none'))}))),fileBtn(t_('improve'),'image/*',true,improve,'sec'));e.setAttribute('role','status');put(e)}
+ if(rd){const im=(src,alt)=>el('img',{className:'th',src,alt}),e=el('div',{className:'card stack'},el('div',{className:'row'},im(S.game[S.redo].photo,t_('original')),im(rd.photo,t_('yours')),el('div',{className:'t'},el('b',{textContent:t_('sameOk')}),' ',starRow(rd.stars),el('small',{textContent:last?.kept?t_('improveKept'):t_('tip_'+(rd.tip||'none'))}))),...(S.fix?[]:[btn(t_('improve'),()=>{S.fix=true;last=null;save();render();scrollTo(0,0)},'sec')]));e.setAttribute('role','status');put(e)}
  else if(last){const e=el('div',{className:'card row'},el('img',{className:'th s',src:last.photo,alt:''}),el('b',{className:'t',textContent:last.ok?t_('sameOk'):last.tip==null?t_('sameNo'):t_('sameNear')+' '+t_('tip_'+(last.tip||'none'))}),...(last.ok?[starRow(last.stars)]:[]));e.setAttribute('role','status');put(e)}
  if(msg)put(note());
+ if(rd&&S.fix){put(el('p',{textContent:t_('improveHow')}),el('img',{className:'print',src:S.game[S.redo].photo,alt:t_('original')}),el('div',{className:'dock two'},fileBtn(t_('shootSame'),'image/*',true,improve),btn(t_('keepShot'),()=>{S.fix=false;last=null;save();render();scrollTo(0,0)},'sec')));return}
  if(!t){put(el('p',{textContent:t_('finishNote',clock(rd?.at||0))}),el('div',{className:'dock'},btn(t_('finish'),()=>endRace(S.t0+(rd?.at??Date.now()-S.t0)),'','check')));return}
  put(el('img',{className:'print',src:t.photo,alt:t_('original')}));
  if(S.gmode!=='in'){track();const w=el('p',{className:'serif',id:'warm'});w.setAttribute('aria-live','polite');put(el('div',{className:'hot'},w));warm()}
