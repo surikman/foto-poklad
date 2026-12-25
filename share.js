@@ -23,9 +23,9 @@ async function upload(game, code = newCode()) {
   if (!r.ok) throw fail('retry');
   return code;
 }
-// jediné miesto, kde text nápovedy opustí telefón nezašifrovaný; len na výslovné ťuknutie
+// jediné miesto, kde text nápovedy opustí telefón nezašifrovaný; len pri automatickom preklade alebo po ťuknutí
 async function translateHint(text) {
-  const r = await call('', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) }, '/t');
+  const r = await call('', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(20000) }, '/t');
   if (r.status === 429) throw fail('trLimit');
   if (!r.ok) throw fail('trFail');
   return r.json();

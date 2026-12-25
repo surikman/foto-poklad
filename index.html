@@ -32,6 +32,7 @@ button:active,.btn:active{opacity:.8}button:disabled{opacity:.5}
 .nav{width:auto;min-height:44px;margin-left:-6px;padding:8px 8px 8px 0;gap:4px;background:none;color:var(--link);font-size:16px;text-align:left}
 :focus-visible,.btn:has(input:focus-visible){outline:3px solid var(--link);outline-offset:3px}
 label.f{display:block;font-size:15px;font-weight:600}
+.chk{display:flex;gap:12px;align-items:flex-start;min-height:44px;cursor:pointer}.chk input{width:24px;height:24px;flex:none;margin:1px 0 0;accent-color:var(--acc)}
 textarea{resize:none;field-sizing:content;min-height:76px!important}
 input[type=text],textarea{display:block;width:100%;min-height:50px;margin-top:6px;padding:11px 14px;border:1px solid var(--edge);border-radius:12px;background:var(--bg);color:var(--ink);font:17px system-ui,sans-serif}
 input::placeholder{color:var(--mut);opacity:1}
@@ -95,6 +96,8 @@ const others=x=>Object.keys(LANGS).filter(l=>l!==srcOf(x));
 const hintOf=x=>srcOf(x)===lang?x.hint:x.tr?.[lang]||x.hint;
 const translated=x=>!x.hint||(x.trOf===x.hint&&others(x).every(l=>x.tr?.[l]));
 async function translate(x){const text=x.hint.trim(),r=await translateHint(text);x.hint=text;x.src=r.lang;x.tr={sk:r.sk,en:r.en,ru:r.ru};if(LANGS[r.lang])delete x.tr[r.lang];x.trOf=text;touch()}
+const auto=()=>G().auto!==false;
+const trMsg=()=>['trLimit','trFail','trLater','needNet'].some(k=>msg===t_(k));
 // rozohraná hra sa prepíše len so súhlasom
 const leave=()=>{const n=Object.keys(S.found).length;return!n||n===S.game.length||confirm(t_('replace'))};
 const load=async()=>{try{const d=await db;await new Promise(ok=>{const x=d.transaction('s'),o=x.objectStore('s'),r=o.get('S'),a=o.getAll(IDBKeyRange.bound('g:','g:\uffff'));x.oncomplete=()=>{if(r.result)S=r.result;games=a.result;ok()};x.onerror=x.onabort=ok})}catch(e){}
@@ -121,7 +124,7 @@ function rings(){const p=R=>'M'+Array.from({length:72},(_,i)=>{const a=i*Math.PI
  return svg('svg',{viewBox:'-104 -100 208 200','aria-hidden':'true'},...[94,68,42].map((R,i)=>svg('path',{class:'r'+(i+1),d:p(R)})),svg('path',{class:'r4',d:'M-11 -11L11 11M11 -11L-11 11'}))}
 function go(s){const e=G();if(e&&s!=='make'&&s!=='item'&&!e.draft.length&&!e.hint)drop(e);S.screen=s;msg='';good=false;lvl=null;last=null;save();render();scrollTo(0,0)}
 async function run(f){if(busy)return;busy=true;msg='';good=false;render();try{await f()}catch(e){msg=t_(e?.text||'retry')}busy=false;save();render()}
-function fileBtn(text,accept,camera,cb,c=''){const i=el('input',{type:'file',accept});if(camera)i.setAttribute('capture','environment');i.onchange=()=>{const f=i.files[0];if(f)run(()=>cb(f))};return el('label',{className:'btn '+c},...label(text),i)}
+function fileBtn(text,accept,camera,cb,c=''){const i=el('input',{type:'file',accept});if(camera)i.setAttribute('capture','environment');i.onchange=()=>{const f=i.files[0];if(f)run(()=>cb(f)).then(()=>{if(cb===addAngle||cb===addAround)document.getElementById('shots')?.scrollIntoView()})};return el('label',{className:'btn '+c},...label(text),i)}
 const image=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src});
 function draw(im){const k=Math.min(1,640/Math.max(im.width,im.height)),c=el('canvas',{width:Math.round(im.width*k),height:Math.round(im.height*k)});c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c}
 async function shrink(f){const u=URL.createObjectURL(f);try{return draw(await image(u)).toDataURL('image/jpeg',.8)}finally{URL.revokeObjectURL(u)}}
@@ -145,7 +148,8 @@ const mode=()=>G().mode;
 // koľko bodov má fotka url spoločných s už spracovanou fotkou b
 async function score(url,b){const a=await feats(url);try{return inliers(cvr,a,b)}finally{a.des.delete()}}
 async function detailed(f,use){const photo=await shrink(f),b=await feats(photo);try{if(b.pts.length<150){msg=t_('fewDetails');return}await use(photo,b)}finally{b.des.delete()}}
-const add=f=>detailed(f,async photo=>{const gps=mode()==='out'?await where():null;S.edit=G().draft.push({photo,hint:G().hint||'',gps})-1;G().hint='';touch();S.screen='item';scrollTo(0,0)});
+const add=f=>detailed(f,async photo=>{const gps=mode()==='out'?await where():null;S.edit=G().draft.push({photo,hint:G().hint||'',gps})-1;G().hint='';touch();S.screen='item';scrollTo(0,0);
+ const x=G().draft[S.edit];if(!auto()||!x.hint.trim())return;await save();try{await translate(x)}catch(e){msg=t_(e?.text==='trLimit'?'trLimit':'trLater')}});
 const addAngle=f=>detailed(f,async(photo,b)=>{const x=G().draft[S.edit];let n=0;for(const u of[x.photo,...(x.more||[])])n=Math.max(n,await score(u,b));x.more=[...(x.more||[]),photo];touch();good=n>=PASS;msg=t_(good?'goodShot':'weakShot')});
 const addAround=f=>detailed(f,async photo=>{G().draft[S.edit].around=photo;touch()});
 async function attempt(f){const t=S.game[S.cur],photo=await shrink(f),b=await feats(photo);
@@ -198,7 +202,7 @@ function render(){
    ...(re?[el('p',{className:'note',textContent:t_(old?'expiredNote':'changedNote')}),btn(t_('republish'),doPublish)]:[]),...(old?[]:[btn(t_('sendLink'),sendLink,re?'sec':'')]),
    ...(ends(g)&&!old?[el('small',{textContent:t_('validTo',day(ends(g)))})]:[]),el('small',{textContent:t_('expires')})))}
   const md=mode();put(el('div',{className:'stack',style:'gap:8px'},el('b',{textContent:t_('modeQ'),style:'font-size:15px'}),el('div',{className:'seg'},...['in','out'].map(k=>{const b=btn(t_(k==='in'?'modeIn':'modeOut'),()=>{if(k===md)return;G().mode=k;touch();msg='';save();render()});b.setAttribute('aria-pressed',k===md);return b})),el('small',{textContent:t_(md==='in'?'modeInNote':'modeOutNote')})));
-  put(el('h2',{className:'m',textContent:t_('makeIntro',G().draft.length+1)}),el('div',{className:'stack'},el('label',{className:'f'},t_('hintPh'),h),...(msg?[note()]:[]),fileBtn(t_('shootTreasure'),'image/*',true,add,G().draft.length?'sec':'')));
+  put(el('h2',{className:'m',textContent:t_('makeIntro',G().draft.length+1)}),el('div',{className:'stack'},el('label',{className:'f'},t_('hintPh'),h),el('label',{className:'chk'},el('input',{type:'checkbox',checked:auto(),onchange:e=>{g.auto=e.target.checked;save()}}),el('span',{},t_('autoTr'),el('small',{textContent:t_('trNote')}))),...(msg?[note()]:[]),fileBtn(t_('shootTreasure'),'image/*',true,add,G().draft.length?'sec':'')));
   if(G().draft.length)put(el('div',{className:'card list'},...G().draft.map((x,i)=>el('div',{className:'row'},el('button',{type:'button',className:'open',onclick:()=>{S.edit=i;go('item')}},el('img',{className:'th',src:x.photo,alt:''}),
    el('span',{className:'t',style:'flex:1;min-width:0;overflow-wrap:anywhere'},el('span',{textContent:x.hint||t_('noHintItem')}),el('small',{textContent:t_('shots',1+(x.more?.length||0))}),md==='in'?el('small',{textContent:t_(x.around?'aroundOk':'aroundNo')}):el('small',{},...label(t_(x.gps?'gpsSaved':'gpsNone')))),el('span',{className:'go'},icon('next'))),
    el('button',{type:'button',className:'del',title:t_('del'),ariaLabel:t_('del')+': '+(x.hint||t_('treasure',i+1)),onclick:()=>{if(!confirm(t_('delAsk')))return;G().draft.splice(i,1);touch();save();render()}},icon('trash'))))));
@@ -206,7 +210,7 @@ function render(){
   if(!g.pub&&G().draft.length)put(btn(t_('publish'),doPublish));
   put(el('div',{className:'card menu'},...(G().draft.length?[btn(t_('playHere'),()=>{if(!leave())return;S.game=G().draft.slice();S.gmode=mode();S.title=g.name;S.own=true;S.found={};S.code=null;S.cur=null;go('list')},'quiet','phone'),
    ...(g.pub&&!g.pub.dirty&&!expired(g)?[btn(t_('republish'),doPublish,'quiet')]:[]),btn(t_('share'),share,'quiet'),
-   btn(t_('copy'),()=>{newGame({name:(g.name+' 2').slice(0,60),mode:g.mode,draft:structuredClone(g.draft)});go('make')},'quiet','copy')]:[]),
+   btn(t_('copy'),()=>{newGame({name:(g.name+' 2').slice(0,60),mode:g.mode,auto:g.auto,draft:structuredClone(g.draft)});go('make')},'quiet','copy')]:[]),
    btn(t_('delGame'),()=>{if(g.draft.length&&!confirm(t_('delGameAsk',g.name)))return;drop(g);go(games.length?'games':'home')},'quiet danger','trash')));
  }else if(S.screen==='scan'){
   if(!cam)startScan();const p=el('p',{id:'scanmsg',textContent:t_('scanHint')});p.setAttribute('role','status');
@@ -222,15 +226,16 @@ function render(){
  }else if(S.screen==='item'){
   const x=G().draft[S.edit],more=x.more||[],inn=mode()==='in',next=!more.length?'angle':inn&&!x.around?'around':'done';
   const shot=(src,name,del)=>el('div',{className:'row'},el('img',{className:'th',src,alt:''}),el('div',{className:'t',textContent:name}),...(del?[el('button',{type:'button',className:'del',title:t_('del'),ariaLabel:t_('del')+': '+name,onclick:()=>{del();touch();msg='';save();render()}},icon('trash'))]:[]));
-  put(el('div',{className:'stack',style:'gap:8px'},el('h2',{textContent:t_('treasure',S.edit+1)}),el('p',{textContent:t_('itemIntro')})));
-  put(el('div',{className:'card list'},shot(x.photo,t_('shotMain')),...more.map((u,i)=>shot(u,t_('shotAngle',i+1),()=>{x.more=more.filter((_,k)=>k!==i)})),...(inn&&x.around?[shot(x.around,t_('shotAround'),()=>{delete x.around})]:[])));
-  if(msg)put(note());
-  if(more.length<2)put(fileBtn(t_('addAngle'),'image/*',true,addAngle,next==='angle'?'':'sec'));
-  if(inn&&!x.around)put(el('div',{className:'stack',style:'gap:8px'},fileBtn(t_('addAround'),'image/*',true,addAround,next==='around'?'':'sec'),el('small',{textContent:t_('aroundHint')})));
+  put(el('h2',{textContent:t_('treasure',S.edit+1)}));
   const area=(label,value,set)=>{const a=el('textarea',{value,rows:2,maxLength:900});a.oninput=()=>{set(a.value);touch();saveSoon()};return el('label',{className:'f'},label,a)};
   const stale=el('p',{className:'note',textContent:t_('trStale'),hidden:!x.tr||x.trOf===x.hint}),tb=btn(t_('translate'),()=>run(()=>translate(x)).then(()=>(document.querySelector('.note:not([hidden])')||document.getElementById('hints'))?.scrollIntoView({block:'center'})),'sec','globe');tb.disabled=!x.hint.trim();
   const orig=area(t_('hintPh'),x.hint,v=>{x.hint=v;stale.hidden=!x.tr||x.trOf===v;tb.disabled=!v.trim()});orig.lastChild.maxLength=300;
-  put(el('div',{className:'card stack',id:'hints'},orig,tb,el('small',{textContent:t_('trNote')}),stale,...others(x).map(l=>area(LANGS[l],x.tr?.[l]||'',v=>{x.src=srcOf(x);x.tr={...x.tr,[l]:v};x.trOf=x.hint;stale.hidden=true}))));
+  put(el('div',{className:'card stack',id:'hints'},orig,tb,el('small',{textContent:t_('trNote')}),...(trMsg()?[note()]:[]),stale,...others(x).map(l=>area(LANGS[l],x.tr?.[l]||'',v=>{x.src=srcOf(x);x.tr={...x.tr,[l]:v};x.trOf=x.hint;stale.hidden=true}))));
+  put(el('p',{id:'shots',textContent:t_('itemIntro')}));
+  put(el('div',{className:'card list'},shot(x.photo,t_('shotMain')),...more.map((u,i)=>shot(u,t_('shotAngle',i+1),()=>{x.more=more.filter((_,k)=>k!==i)})),...(inn&&x.around?[shot(x.around,t_('shotAround'),()=>{delete x.around})]:[])));
+  if(msg&&!trMsg())put(note());
+  if(more.length<2)put(fileBtn(t_('addAngle'),'image/*',true,addAngle,next==='angle'?'':'sec'));
+  if(inn&&!x.around)put(el('div',{className:'stack',style:'gap:8px'},fileBtn(t_('addAround'),'image/*',true,addAround,next==='around'?'':'sec'),el('small',{textContent:t_('aroundHint')})));
   put(btn(t_('done'),()=>go('make'),next==='done'?'':'sec','check'));
  }else if(S.screen==='list'){
   const n=Object.keys(S.found).length,all=n===S.game.length;if(S.title)put(el('small',{textContent:S.title}));
