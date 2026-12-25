@@ -79,7 +79,7 @@ small{display:flex;align-items:center;gap:5px;font-size:15px;line-height:1.4;col
 </style></head><body><main><header class="top"><div id="nav" hidden></div><h1>Foto poklad</h1><div id="hl" class="hl" hidden></div></header><div id="app"></div></main>
 <script src="i18n.js"></script><script src="match.js"></script><script src="qr.js"></script><script src="jsqr.js"></script><script src="share.js"></script>
 <script>
-const VERSION=14,app=document.getElementById('app');
+const VERSION=15,app=document.getElementById('app');
 // S = hraná hra a obrazovka; games = moje hry, každá má v databáze vlastný záznam
 let S={game:[],found:{},screen:'home',cur:null,gid:null},games=[],cvr=null,busy=false,msg='',last=null,good=false,pos=null,watch=null,fixes=[],weak=false,lvl=null;
 // IndexedDB: fotky sa do localStorage nemusia zmestiť
@@ -212,7 +212,7 @@ history.scrollRestoration='manual';
 function render(){
  if(S.screen==='one'&&!S.game[S.cur])S.screen='list';
  if(S.screen==='list'&&!S.game.length)S.screen='home';
- setTimeout(sync);
+ setTimeout(sync);setTimeout(()=>refresh());
  app.replaceChildren();const put=(...n)=>app.append(...n),sub=cvr&&!busy&&{scan:['back','home'],make:['myGames','games'],games:['home','home'],list:['home','home'],one:['others','list'],item:['back','make']}[S.screen];
  const nav=document.getElementById('nav'),h1=document.querySelector('h1');h1.replaceChildren(icon('compass'),t_('title'));
  h1.parentNode.className=sub||busy?'':'top';
@@ -291,7 +291,12 @@ function render(){
  }
 }
 applyLang();render();
-if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+// nová verzia: appka sa sama obnoví, ale len na úvode, aby neprerušila hru ani fotenie
+let fresh=false;
+async function refresh(){if(!fresh||!cvr||busy||msg||S.screen!=='home'||document.querySelector('.code')?.value)return;fresh=false;await save();location.reload()}
+if('serviceWorker'in navigator){const sw=navigator.serviceWorker,had=!!sw.controller;
+ sw.addEventListener('controllerchange',()=>{if(had){fresh=true;refresh()}});
+ sw.register('sw.js').then(r=>document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})).catch(()=>{})}
 const sc=el('script',{src:'opencv.js',onerror:()=>{msg=t_('loadFail');render()}});
 sc.onload=async()=>{await load();let c=window.cv;if(c instanceof Promise)c=await c;else if(!c.Mat)await new Promise(ok=>c.onRuntimeInitialized=ok);
  // cv býva "thenable", preto ho nevraciame cez await
