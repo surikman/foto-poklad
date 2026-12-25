@@ -132,7 +132,8 @@ function fileBtn(text,accept,camera,cb,c=''){const i=el('input',{type:'file',acc
 const image=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src});
 function draw(im){const k=Math.min(1,640/Math.max(im.width,im.height)),c=el('canvas',{width:Math.round(im.width*k),height:Math.round(im.height*k)});c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c}
 async function shrink(f){const u=URL.createObjectURL(f);try{return draw(await image(u)).toDataURL('image/jpeg',.8)}finally{URL.revokeObjectURL(u)}}
-async function feats(url){const c=draw(await image(url));return features(cvr,c.getContext('2d').getImageData(0,0,c.width,c.height))}
+async function pixels(url){const c=draw(await image(url));return c.getContext('2d').getImageData(0,0,c.width,c.height)}
+const feats=async url=>features(cvr,await pixels(url));
 const fix=p=>({lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy});
 // poloha pokladu: najpresnejšie meranie do 8 sekúnd
 const where=()=>new Promise(ok=>{const g=navigator.geolocation;if(!g)return ok(null);let best=null;const end=()=>{g.clearWatch(w);clearTimeout(t);ok(best)};
@@ -151,8 +152,8 @@ function warm(){const e=document.getElementById('warm');if(!e)return;const t=S.g
 const mode=()=>G().mode;
 // koľko bodov má fotka url spoločných s už spracovanou fotkou b
 async function score(url,b){const a=await feats(url);try{return inliers(cvr,a,b)}finally{a.des.delete()}}
-async function detailed(f,use){const photo=await shrink(f),b=await feats(photo);try{if(b.pts.length<150){msg=t_('fewDetails');return}await use(photo,b)}finally{b.des.delete()}}
-const add=f=>detailed(f,async photo=>{const gps=mode()==='out'?await where():null;S.edit=G().draft.push({photo,hint:G().hint||'',gps})-1;G().hint='';touch();S.screen='item';scrollTo(0,0);
+async function detailed(f,use){const photo=await shrink(f),px=await pixels(photo),b=features(cvr,px);try{const self=selfScore(cvr,px,b);if(self<CLEAR){msg=t_('fewDetails');return}await use(photo,b,self)}finally{b.des.delete()}}
+const add=f=>detailed(f,async(photo,b,self)=>{const gps=mode()==='out'?await where():null;S.edit=G().draft.push({photo,hint:G().hint||'',gps})-1;G().hint='';touch();S.screen='item';scrollTo(0,0);if(self<EASY)msg=t_('hard');
  const x=G().draft[S.edit];if(!auto()||!x.hint.trim())return;await save();try{await translate(x)}catch(e){msg=t_(e?.text==='trLimit'?'trLimit':'trLater')}});
 const addAngle=f=>detailed(f,async(photo,b)=>{const x=G().draft[S.edit];let n=0;for(const u of[x.photo,...(x.more||[])])n=Math.max(n,await score(u,b));x.more=[...(x.more||[]),photo];touch();good=n>=PASS;msg=t_(good?'goodShot':'weakShot')});
 const addAround=f=>detailed(f,async photo=>{G().draft[S.edit].around=photo;touch()});
