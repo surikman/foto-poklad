@@ -31,6 +31,7 @@ const TEXT = {
     copy:'Skopírovať hru', delGame:'Zmazať hru', delGameAsk:n=>`Zmazať hru „${n}“ aj s fotkami?`, importFile:'📥 Pridať hru zo súboru', backup:'Hry sú uložené len v tomto telefóne. Zálohu si spravíš v hre cez „Uložiť alebo poslať súbor“.',
     keep:'Uložiť do mojich hier', keepAsk:'V mojich hrách uvidíš fotky všetkých pokladov. Uložiť?', noSpace:'V telefóne nie je miesto, zmeny sa neuložili.',
     scan:'Naskenovať QR', scanHint:'Namier foťák na QR kód hry.', scanOther:'Toto nie je QR kód hry Foto poklad.', camDenied:'Appka nemá povolený foťák. Povoľ ho v nastaveniach alebo opíš kód.', camFail:'Foťák sa nepodarilo spustiť. Opíš kód ručne.',
+    translate:'Preložiť', trAll:'Preložiť všetky', trMissing:n=>`Nápovedy bez prekladu: ${n}`, trNote:'Na preklad sa cez internet pošle len text nápovedy.', trStale:'Nápoveda sa zmenila, preklady nemusia sedieť. Prelož ju znova alebo ich oprav.', trLimit:'Denný alebo minútový limit prekladov je vyčerpaný. Skús neskôr alebo doplň preklad ručne.', trFail:'Preklad sa nepodaril. Skús znova alebo ho doplň ručne.',
   },
   en: {
     title: 'Photo Treasure', loading: 'Getting photo matching ready… (the first time takes a while)', loadFail: 'The app could not load. Open it once with internet.',
@@ -63,6 +64,7 @@ const TEXT = {
     copy:'Copy the game', delGame:'Delete the game', delGameAsk:n=>`Delete the game “${n}” and its photos?`, importFile:'📥 Add a game from a file', backup:'Games are stored only on this phone. To back one up, open it and choose “Save or send a file”.',
     keep:'Save to my games', keepAsk:'My games shows the photos of all treasures. Save it?', noSpace:'The phone is out of space, changes were not saved.',
     scan:'Scan the QR code', scanHint:'Point the camera at the game QR code.', scanOther:'This is not a Photo Treasure game code.', camDenied:'The app may not use the camera. Allow it in settings or type the code.', camFail:'The camera could not start. Type the code instead.',
+    translate:'Translate', trAll:'Translate all', trMissing:n=>`Hints without a translation: ${n}`, trNote:'Only the hint text is sent over the internet for translation.', trStale:'The hint has changed, the translations may not match. Translate it again or correct them.', trLimit:'The daily or per-minute translation limit is used up. Try later or type the translation.', trFail:'The translation did not work. Try again or type it yourself.',
   },
   ru: {
     title: 'Фотоклад', loading: 'Готовлю сравнение фотографий… (в первый раз это займёт время)', loadFail: 'Не удалось загрузить приложение. Откройте его один раз с интернетом.',
@@ -95,6 +97,7 @@ const TEXT = {
     copy:'Скопировать игру', delGame:'Удалить игру', delGameAsk:n=>`Удалить игру «${n}» вместе с фото?`, importFile:'📥 Добавить игру из файла', backup:'Игры хранятся только на этом телефоне. Чтобы сделать копию, откройте игру и выберите «Сохранить или отправить файл».',
     keep:'Сохранить в мои игры', keepAsk:'В моих играх видны фото всех кладов. Сохранить?', noSpace:'На телефоне нет места, изменения не сохранены.',
     scan:'Сканировать QR', scanHint:'Наведите камеру на QR-код игры.', scanOther:'Это не QR-код игры «Фотоклад».', camDenied:'У приложения нет доступа к камере. Разрешите его в настройках или введите код.', camFail:'Не удалось включить камеру. Введите код вручную.',
+    translate:'Перевести', trAll:'Перевести все', trMissing:n=>`Подсказки без перевода: ${n}`, trNote:'Для перевода через интернет отправляется только текст подсказки.', trStale:'Подсказка изменилась, переводы могут не совпадать. Переведите её снова или исправьте их.', trLimit:'Дневной или минутный лимит переводов исчерпан. Попробуйте позже или введите перевод вручную.', trFail:'Не удалось перевести. Попробуйте ещё раз или введите перевод вручную.',
   },
 };
 const LANGS = { sk: 'Slovenčina', en: 'English', ru: 'Русский' };

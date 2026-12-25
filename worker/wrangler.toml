@@ -14,3 +14,11 @@ id = "45dbba2619584453bcd68e7b3b2991e7"
 name = "LIMIT"
 namespace_id = "1001"
 simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "AI_LIMIT"
+namespace_id = "1002"
+simple = { limit = 30, period = 60 }
+
+[ai]
+binding = "AI"

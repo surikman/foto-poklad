@@ -13,7 +13,7 @@ async function derive(code) {
 }
 // chyby nesú kľúč textu z i18n.js
 const fail = k => Object.assign(new Error(k), { text: k });
-async function call(id, opt) { try { return await fetch(API + '/g/' + id, opt); } catch (e) { throw fail('needNet'); } }
+async function call(id, opt, dir = '/g/') { try { return await fetch(API + dir + id, opt); } catch (e) { throw fail('needNet'); } }
 // s pôvodným kódom sa hra prepíše, QR aj odkaz ostanú rovnaké
 async function upload(game, code = newCode()) {
   const { key, id } = await derive(code), iv = crypto.getRandomValues(new Uint8Array(12));
@@ -22,6 +22,13 @@ async function upload(game, code = newCode()) {
   if (r.status === 413) throw fail('tooBig');
   if (!r.ok) throw fail('retry');
   return code;
+}
+// jediné miesto, kde text nápovedy opustí telefón nezašifrovaný; len na výslovné ťuknutie
+async function translateHint(text) {
+  const r = await call('', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) }, '/t');
+  if (r.status === 429) throw fail('trLimit');
+  if (!r.ok) throw fail('trFail');
+  return r.json();
 }
 async function download(code) {
   const { key, id } = await derive(code), r = await call(id);

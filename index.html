@@ -24,7 +24,7 @@ svg.i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
 .stack{display:flex;flex-direction:column;gap:14px}
 button,.btn{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;padding:12px 16px;margin:0;border:1px solid transparent;border-radius:12px;background:var(--acc);color:var(--on);font:600 17px/1.3 system-ui,sans-serif;text-align:center;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-button:active,.btn:active{opacity:.8}
+button:active,.btn:active{opacity:.8}button:disabled{opacity:.5}
 .sec{background:var(--tint);border-color:var(--acc);color:var(--link)}
 .quiet{justify-content:flex-start;padding:10px 0;background:none;color:var(--ink);font-weight:500;text-align:left}.quiet svg{color:var(--link)}
 .menu{padding:4px 18px}.menu>*+*{border-radius:0;border-top:1px solid var(--line)}
@@ -32,7 +32,8 @@ button:active,.btn:active{opacity:.8}
 .nav{width:auto;min-height:44px;margin-left:-6px;padding:8px 8px 8px 0;gap:4px;background:none;color:var(--link);font-size:16px;text-align:left}
 :focus-visible,.btn:has(input:focus-visible){outline:3px solid var(--link);outline-offset:3px}
 label.f{display:block;font-size:15px;font-weight:600}
-input[type=text]{display:block;width:100%;min-height:50px;margin-top:6px;padding:11px 14px;border:1px solid var(--edge);border-radius:12px;background:var(--bg);color:var(--ink);font:17px system-ui,sans-serif}
+textarea{resize:none;field-sizing:content;min-height:76px!important}
+input[type=text],textarea{display:block;width:100%;min-height:50px;margin-top:6px;padding:11px 14px;border:1px solid var(--edge);border-radius:12px;background:var(--bg);color:var(--ink);font:17px system-ui,sans-serif}
 input::placeholder{color:var(--mut);opacity:1}
 input.code{font-family:ui-monospace,Menlo,monospace;letter-spacing:.04em}
 input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
@@ -88,6 +89,12 @@ const freeName=()=>{let n=1;while(games.some(g=>g.name===t_('gameN',n)))n++;retu
 function newGame(o={}){const g={id:crypto.randomUUID(),name:freeName(),mode:'in',draft:[],hint:'',pub:null,t:Date.now(),...o};games.push(g);S.gid=g.id;navigator.storage?.persist?.().catch(()=>{});return g}
 async function drop(g){games=games.filter(x=>x!==g);if(S.gid===g.id)S.gid=null;try{(await db).transaction('s','readwrite').objectStore('s').delete('g:'+g.id)}catch(e){}}
 const DAY=864e5,ends=g=>g.pub?.at?g.pub.at+30*DAY:null,expired=g=>ends(g)!=null&&ends(g)<Date.now(),day=x=>new Date(x).toLocaleDateString(lang);
+// nápoveda: hint = originál, src = jeho jazyk, tr = preklady, trOf = text, z ktorého preklady vznikli
+const srcOf=x=>x.src||(/\p{Script=Cyrillic}/u.test(x.hint)?'ru':lang==='ru'?'sk':lang);
+const others=x=>Object.keys(LANGS).filter(l=>l!==srcOf(x));
+const hintOf=x=>srcOf(x)===lang?x.hint:x.tr?.[lang]||x.hint;
+const translated=x=>!x.hint||(x.trOf===x.hint&&others(x).every(l=>x.tr?.[l]));
+async function translate(x){const text=x.hint.trim(),r=await translateHint(text);x.hint=text;x.src=r.lang;x.tr={sk:r.sk,en:r.en,ru:r.ru};if(LANGS[r.lang])delete x.tr[r.lang];x.trOf=text;touch()}
 // rozohraná hra sa prepíše len so súhlasom
 const leave=()=>{const n=Object.keys(S.found).length;return!n||n===S.game.length||confirm(t_('replace'))};
 const load=async()=>{try{const d=await db;await new Promise(ok=>{const x=d.transaction('s'),o=x.objectStore('s'),r=o.get('S'),a=o.getAll(IDBKeyRange.bound('g:','g:\uffff'));x.oncomplete=()=>{if(r.result)S=r.result;games=a.result;ok()};x.onerror=x.onabort=ok})}catch(e){}
@@ -97,7 +104,7 @@ function el(t,p={},...k){const e=document.createElement(t);Object.assign(e,p);e.
 // ikony namiesto emoji; emoji z textu ostáva v DOM skryté, aby textContent sedel s i18n.js
 const ICONS={compass:'M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19M15.8 8.2l-2.3 5.3-5.3 2.3 2.3-5.3z',camera:'M4 7.5h3.2L9 5h6l1.8 2.5H20a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1M12 9.7a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6',pin:'M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11M12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4',
  send:'M12 15V3.5M7.5 8 12 3.5 16.5 8M5 13v6.5h14V13',load:'M12 3.5V15M7.5 10.5 12 15l4.5-4.5M5 15v4.5h14V15',link:'M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',search:'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.3 15.3 20.5 20.5',
- next:'M9 5l7 7-7 7',back:'M15 5l-7 7 7 7',arrow:'M4.5 12h15M13 5.5l6.5 6.5-6.5 6.5',check:'M5 12.5l4.5 4.5L19 7.5',x:'M6 6l12 12M18 6L6 18',trash:'M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.3 11v5M13.7 11v5',pen:'M4.5 19.5l1-4L16 5l3 3L8.5 18.5zM13.5 7.5l3 3',phone:'M7.5 3h9a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1M11 18h2',copy:'M9 8.5h10.5V20H9zM15 8.5V4H4.5v11.5H9',scan:'M4 8.5V4h4.5M15.5 4H20v4.5M20 15.5V20h-4.5M8.5 20H4v-4.5M8.5 8.5h7v7h-7z',games:'M4 5h16v5.5H4zM4 13.5h16V19H4z',cup:'M8 4h8v6a4 4 0 0 1-8 0zM8 5.5H4.5c0 3.5 1.3 5 3.8 5M16 5.5h3.5c0 3.5-1.3 5-3.8 5M12 14v5M8.5 19.5h7'};
+ next:'M9 5l7 7-7 7',back:'M15 5l-7 7 7 7',arrow:'M4.5 12h15M13 5.5l6.5 6.5-6.5 6.5',check:'M5 12.5l4.5 4.5L19 7.5',x:'M6 6l12 12M18 6L6 18',trash:'M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.3 11v5M13.7 11v5',pen:'M4.5 19.5l1-4L16 5l3 3L8.5 18.5zM13.5 7.5l3 3',phone:'M7.5 3h9a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1M11 18h2',copy:'M9 8.5h10.5V20H9zM15 8.5V4H4.5v11.5H9',globe:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3.5 9.5h17M3.5 14.5h17M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18',scan:'M4 8.5V4h4.5M15.5 4H20v4.5M20 15.5V20h-4.5M8.5 20H4v-4.5M8.5 8.5h7v7h-7z',games:'M4 5h16v5.5H4zM4 13.5h16V19H4z',cup:'M8 4h8v6a4 4 0 0 1-8 0zM8 5.5H4.5c0 3.5 1.3 5 3.8 5M16 5.5h3.5c0 3.5-1.3 5-3.8 5M12 14v5M8.5 19.5h7'};
 const EMOJI={'📷':'camera','📍':'pin','📤':'send','📥':'load','🔗':'link','🔍':'search','▶️':'arrow','⬅️':'back','🙈':'pen'};
 function svg(t,a,...k){const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const n in a)e.setAttribute(n,a[n]);e.append(...k);return e}
 const icon=n=>svg('svg',{class:'i',viewBox:'0 0 24 24','aria-hidden':'true'},svg('path',{d:ICONS[n]}));
@@ -149,7 +156,7 @@ async function share(){const file=new File([JSON.stringify(payload())],`hra-pokl
  if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}
  const a=el('a',{href:URL.createObjectURL(file),download:file.name});a.click()}
 const title=d=>typeof d.name==='string'?d.name.slice(0,60):'';
-function check(d){if(d.poklad!==1||!d.items?.length||!d.items.every(x=>[x.photo,...(x.more||[]),...(x.around?[x.around]:[])].every(p=>typeof p==='string'&&p.startsWith('data:image/'))))throw 0}
+function check(d){if(d.poklad!==1||!d.items?.length||!d.items.every(x=>[x.photo,...(x.more||[]),...(x.around?[x.around]:[])].every(p=>typeof p==='string'&&p.startsWith('data:image/'))&&[x.hint||'',x.src||'',...Object.values(x.tr||{})].every(s=>typeof s==='string')))throw 0;d.items.forEach(x=>{x.hint=x.hint||''})}
 function setGame(d,code){check(d);S.title=title(d);S.own=false;S.game=d.items;S.gmode=d.mode==='in'?'in':'out';S.found={};S.code=code;S.cur=null;last=null;S.screen='list'}
 async function open_(f){const d=JSON.parse(await f.text());check(d);if(leave())setGame(d,null)}
 async function import_(f){const d=JSON.parse(await f.text());check(d);newGame({draft:d.items,mode:d.mode==='in'?'in':'out',...(title(d)?{name:title(d)}:{})});S.screen='make'}
@@ -185,7 +192,7 @@ function render(){
  if((S.screen==='make'||S.screen==='item')&&!G())S.screen='home';
  if(S.screen==='item'&&!G().draft[S.edit])S.screen='make';
  if(S.screen==='make'){
-  const h=el('input',{type:'text',value:G().hint||'',oninput:()=>{G().hint=h.value;saveSoon()}}),g=G(),nm=el('input',{type:'text',value:g.name,maxLength:60,oninput:()=>{g.name=nm.value;saveSoon()}});
+  const h=el('input',{type:'text',maxLength:300,value:G().hint||'',oninput:()=>{G().hint=h.value;saveSoon()}}),g=G(),nm=el('input',{type:'text',value:g.name,maxLength:60,oninput:()=>{g.name=nm.value;saveSoon()}});
   put(el('label',{className:'f'},t_('gameName'),nm));
   if(g.pub){const old=expired(g),re=g.draft.length&&(old||g.pub.dirty);put(el('div',{className:'card stack'},el('p',{className:'key',textContent:showCode(g.pub.code)}),qrCanvas(gameLink(g.pub.code)),
    ...(re?[el('p',{className:'note',textContent:t_(old?'expiredNote':'changedNote')}),btn(t_('republish'),doPublish)]:[]),...(old?[]:[btn(t_('sendLink'),sendLink,re?'sec':'')]),
@@ -195,6 +202,7 @@ function render(){
   if(G().draft.length)put(el('div',{className:'card list'},...G().draft.map((x,i)=>el('div',{className:'row'},el('button',{type:'button',className:'open',onclick:()=>{S.edit=i;go('item')}},el('img',{className:'th',src:x.photo,alt:''}),
    el('span',{className:'t',style:'flex:1;min-width:0;overflow-wrap:anywhere'},el('span',{textContent:x.hint||t_('noHintItem')}),el('small',{textContent:t_('shots',1+(x.more?.length||0))}),md==='in'?el('small',{textContent:t_(x.around?'aroundOk':'aroundNo')}):el('small',{},...label(t_(x.gps?'gpsSaved':'gpsNone')))),el('span',{className:'go'},icon('next'))),
    el('button',{type:'button',className:'del',title:t_('del'),ariaLabel:t_('del')+': '+(x.hint||t_('treasure',i+1)),onclick:()=>{if(!confirm(t_('delAsk')))return;G().draft.splice(i,1);touch();save();render()}},icon('trash'))))));
+  const need=G().draft.filter(x=>!translated(x));if(need.length)put(el('div',{className:'card stack'},el('p',{textContent:t_('trMissing',need.length)}),btn(t_('trAll'),()=>run(async()=>{for(const x of need)await translate(x)}),'sec','globe'),el('small',{textContent:t_('trNote')})));
   if(!g.pub&&G().draft.length)put(btn(t_('publish'),doPublish));
   put(el('div',{className:'card menu'},...(G().draft.length?[btn(t_('playHere'),()=>{if(!leave())return;S.game=G().draft.slice();S.gmode=mode();S.title=g.name;S.own=true;S.found={};S.code=null;S.cur=null;go('list')},'quiet','phone'),
    ...(g.pub&&!g.pub.dirty&&!expired(g)?[btn(t_('republish'),doPublish,'quiet')]:[]),btn(t_('share'),share,'quiet'),
@@ -214,24 +222,28 @@ function render(){
  }else if(S.screen==='item'){
   const x=G().draft[S.edit],more=x.more||[],inn=mode()==='in',next=!more.length?'angle':inn&&!x.around?'around':'done';
   const shot=(src,name,del)=>el('div',{className:'row'},el('img',{className:'th',src,alt:''}),el('div',{className:'t',textContent:name}),...(del?[el('button',{type:'button',className:'del',title:t_('del'),ariaLabel:t_('del')+': '+name,onclick:()=>{del();touch();msg='';save();render()}},icon('trash'))]:[]));
-  put(el('div',{className:'stack',style:'gap:8px'},el('h2',{textContent:x.hint||t_('treasure',S.edit+1)}),el('p',{textContent:t_('itemIntro')})));
+  put(el('div',{className:'stack',style:'gap:8px'},el('h2',{textContent:t_('treasure',S.edit+1)}),el('p',{textContent:t_('itemIntro')})));
   put(el('div',{className:'card list'},shot(x.photo,t_('shotMain')),...more.map((u,i)=>shot(u,t_('shotAngle',i+1),()=>{x.more=more.filter((_,k)=>k!==i)})),...(inn&&x.around?[shot(x.around,t_('shotAround'),()=>{delete x.around})]:[])));
   if(msg)put(note());
   if(more.length<2)put(fileBtn(t_('addAngle'),'image/*',true,addAngle,next==='angle'?'':'sec'));
   if(inn&&!x.around)put(el('div',{className:'stack',style:'gap:8px'},fileBtn(t_('addAround'),'image/*',true,addAround,next==='around'?'':'sec'),el('small',{textContent:t_('aroundHint')})));
+  const area=(label,value,set)=>{const a=el('textarea',{value,rows:2,maxLength:900});a.oninput=()=>{set(a.value);touch();saveSoon()};return el('label',{className:'f'},label,a)};
+  const stale=el('p',{className:'note',textContent:t_('trStale'),hidden:!x.tr||x.trOf===x.hint}),tb=btn(t_('translate'),()=>run(()=>translate(x)).then(()=>(document.querySelector('.note:not([hidden])')||document.getElementById('hints'))?.scrollIntoView({block:'center'})),'sec','globe');tb.disabled=!x.hint.trim();
+  const orig=area(t_('hintPh'),x.hint,v=>{x.hint=v;stale.hidden=!x.tr||x.trOf===v;tb.disabled=!v.trim()});orig.lastChild.maxLength=300;
+  put(el('div',{className:'card stack',id:'hints'},orig,tb,el('small',{textContent:t_('trNote')}),stale,...others(x).map(l=>area(LANGS[l],x.tr?.[l]||'',v=>{x.src=srcOf(x);x.tr={...x.tr,[l]:v};x.trOf=x.hint;stale.hidden=true}))));
   put(btn(t_('done'),()=>go('make'),next==='done'?'':'sec','check'));
  }else if(S.screen==='list'){
   const n=Object.keys(S.found).length,all=n===S.game.length;if(S.title)put(el('small',{textContent:S.title}));
   put(el('div',{className:'stack'},el('h2',{className:all?'win':''},...(all?[icon('cup')]:[]),el('span',{textContent:plain(all?t_('allFound',n):t_('score',n,S.game.length))})),trail(n,S.game.length)));
   if(!all)put(el('p',{textContent:t_('pick')}));
   put(el('div',{className:'card list'},...S.game.map((x,i)=>{const ok=S.found[i];return el('button',{type:'button',className:'row',onclick:()=>{S.cur=i;go('one')}},
-   el('span',{className:'num'+(ok?' ok':'')},ok?icon('check'):String(i+1)),el('span',{className:'t'},el('span',{textContent:x.hint||t_('treasure',i+1)}),...(ok?[el('small',{textContent:plain(t_('found'))})]:[])),
+   el('span',{className:'num'+(ok?' ok':'')},ok?icon('check'):String(i+1)),el('span',{className:'t'},el('span',{textContent:hintOf(x)||t_('treasure',i+1)}),...(ok?[el('small',{textContent:plain(t_('found'))})]:[])),
    ok?el('img',{className:'th s',src:x.photo,alt:''}):el('span',{className:'go'},icon('next')))})));
   if(!S.own)put(el('div',{className:'card menu'},btn(t_('keep'),()=>{if(!confirm(t_('keepAsk')))return;newGame({draft:structuredClone(S.game),mode:S.gmode==='in'?'in':'out',...(S.title?{name:S.title}:{})});go('make')},'quiet','games')));
  }else if(S.screen==='one'){
   if(S.gmode!=='in')track();const t=S.game[S.cur];
-  if(S.found[S.cur])put(el('h2',{className:'ok-t',style:'font-size:30px'},el('span',{className:'num ok'},icon('check')),plain(t_('found'))),el('img',{className:'print',src:t.photo,alt:''}),el('p',{textContent:t.hint||t_('noHint')}),el('div',{className:'dock'},btn(t_('others'),()=>go('list'))));
-  else{put(el('h2',{textContent:t.hint||t_('noHint')}));const w=el('p',{className:'serif',id:'warm'});w.setAttribute('aria-live','polite');put(el('div',{className:'heat'},rings(),w));
+  if(S.found[S.cur])put(el('h2',{className:'ok-t',style:'font-size:30px'},el('span',{className:'num ok'},icon('check')),plain(t_('found'))),el('img',{className:'print',src:t.photo,alt:''}),el('p',{textContent:hintOf(t)||t_('noHint')}),el('div',{className:'dock'},btn(t_('others'),()=>go('list'))));
+  else{put(el('h2',{textContent:hintOf(t)||t_('noHint')}));const w=el('p',{className:'serif',id:'warm'});w.setAttribute('aria-live','polite');put(el('div',{className:'heat'},rings(),w));
    if(last){const e=el('div',{className:'card row'},el('img',{className:'th',src:last.photo,alt:''}),el('b',{className:'t',textContent:t_({cold:'missNo',warm:'missNear',burning:'missHot'}[last.k])}));e.setAttribute('role','status');put(e)}
    if(msg)put(note());
    put(el('div',{className:'dock'},fileBtn(t_('shootFind'),'image/*',true,attempt)));}

@@ -2,6 +2,7 @@
 Hra na hľadanie pokladu: organizátor odfotí miesta s nápovedami, pošle súbor hra-poklad.json, každý hľadá na svojom telefóne v ľubovoľnom poradí.
 - share.js: zverejnenie hry pod kódom (AES-GCM, kľúč aj id z kódu cez PBKDF2); qr.js: qrcode-generator 1.4.4 (MIT); jsqr.js: jsQR 1.4.0 (Apache-2.0) pre skener v appke.
 - worker/: Cloudflare Worker + KV, zašifrované hry na 30 dní; nasadenie `cd worker && npx wrangler deploy`.
+- Preklad nápovied: Worker `POST /t` (Workers AI, gpt-oss-120b, bezplatný denný limit); v hre `hint` (originál), `src`, `tr`, `trOf`. Hráč vidí nápovedu v jazyku appky.
 - i18n.js: texty sk/en/ru (rovnaké kľúče vo všetkých jazykoch), voľba jazyka v localStorage.
 - index.html: UI, IndexedDB. Režim Vnútri: teplo/zima z fotiek (zábery pokladu + okolie), GPS sa neukladá. Režim Vonku: vyhladená GPS. Staré hry bez `mode` = Vonku.
 - Moje hry: `games`, každá hra má v IndexedDB záznam `g:<id>`; `S` drží hranú hru a obrazovku. Opätovné zverejnenie použije ten istý kód.
