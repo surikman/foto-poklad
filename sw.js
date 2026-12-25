@@ -1,4 +1,4 @@
-const V='poklad-v16',F=['./','index.html','i18n.js','match.js','qr.js','jsqr.js','share.js','opencv.js','manifest.webmanifest','icon-192.png','icon-512.png'];
+const V='poklad-v17',F=['./','index.html','i18n.js','match.js','qr.js','jsqr.js','share.js','opencv.js','manifest.webmanifest','icon-192.png','icon-512.png'];
 // 10 MB opencv.js sa pri novej verzii neťahá znova, skopíruje sa zo starej cache; ak ho raz zmeníš, premenuj ho
 const BIG='opencv.js';
 async function install(){
