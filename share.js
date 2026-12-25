@@ -13,8 +13,9 @@ async function derive(code) {
 // chyby nesú kľúč textu z i18n.js
 const fail = k => Object.assign(new Error(k), { text: k });
 async function call(id, opt) { try { return await fetch(API + '/g/' + id, opt); } catch (e) { throw fail('needNet'); } }
-async function upload(game) {
-  const code = newCode(), { key, id } = await derive(code), iv = crypto.getRandomValues(new Uint8Array(12));
+// s pôvodným kódom sa hra prepíše, QR aj odkaz ostanú rovnaké
+async function upload(game, code = newCode()) {
+  const { key, id } = await derive(code), iv = crypto.getRandomValues(new Uint8Array(12));
   const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(game)));
   const r = await call(id, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: new Blob([iv, data]) });
   if (r.status === 413) throw fail('tooBig');

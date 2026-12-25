@@ -4,6 +4,7 @@ Hra na hľadanie pokladu: organizátor odfotí miesta s nápovedami, pošle súb
 - worker/: Cloudflare Worker + KV, zašifrované hry na 30 dní; nasadenie `cd worker && npx wrangler deploy`.
 - i18n.js: texty sk/en/ru (rovnaké kľúče vo všetkých jazykoch), voľba jazyka v localStorage.
 - index.html: UI, IndexedDB. Režim Vnútri: teplo/zima z fotiek (zábery pokladu + okolie), GPS sa neukladá. Režim Vonku: vyhladená GPS. Staré hry bez `mode` = Vonku.
+- Moje hry: `games`, každá hra má v IndexedDB záznam `g:<id>`; `S` drží hranú hru a obrazovku. Opätovné zverejnenie použije ten istý kód.
 - match.js: ORB + RANSAC, vracia počet zhodných bodov; PASS 20 = nájdené, NEAR 12 = blízko. sw.js: offline cache (pri zmene súborov zvýš verziu V).
 - Otestované len v headless Chromium na syntetických obrázkoch, nie na telefóne.
 ## Ďalšie kroky
