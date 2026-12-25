@@ -1,6 +1,6 @@
 # Foto poklad – offline PWA (stav k 25. 12. 2026)
 Hra na hľadanie pokladu: organizátor odfotí miesta s nápovedami, pošle súbor hra-poklad.json, každý hľadá na svojom telefóne v ľubovoľnom poradí.
-- share.js: zverejnenie hry pod kódom (AES-GCM, kľúč aj id z kódu cez PBKDF2); qr.js: qrcode-generator 1.4.4 (MIT).
+- share.js: zverejnenie hry pod kódom (AES-GCM, kľúč aj id z kódu cez PBKDF2); qr.js: qrcode-generator 1.4.4 (MIT); jsqr.js: jsQR 1.4.0 (Apache-2.0) pre skener v appke.
 - worker/: Cloudflare Worker + KV, zašifrované hry na 30 dní; nasadenie `cd worker && npx wrangler deploy`.
 - i18n.js: texty sk/en/ru (rovnaké kľúče vo všetkých jazykoch), voľba jazyka v localStorage.
 - index.html: UI, IndexedDB. Režim Vnútri: teplo/zima z fotiek (zábery pokladu + okolie), GPS sa neukladá. Režim Vonku: vyhladená GPS. Staré hry bez `mode` = Vonku.

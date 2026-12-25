@@ -3,7 +3,8 @@ const API = location.hostname === '127.0.0.1' ? 'http://127.0.0.1:8787' : 'https
 const ABC = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // 32 znakov bez 0, 1, I, O
 const newCode = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => ABC[b & 31]).join('');
 const showCode = c => c.match(/.{4}/g).join('-');
-const cleanCode = s => { const c = s.toUpperCase().replace(/[\s-]/g, ''); return c.length === 12 && [...c].every(x => ABC.includes(x)) ? c : null; };
+// berie kód aj celý odkaz s kódom za #
+const cleanCode = s => { const c = (s.match(/#([\w-]+)/)?.[1] || s).toUpperCase().replace(/[\s-]/g, ''); return c.length === 12 && [...c].every(x => ABC.includes(x)) ? c : null; };
 const gameLink = c => location.origin + location.pathname.replace(/index\.html$/, '') + '#' + showCode(c);
 async function derive(code) {
   const e = new TextEncoder(), base = await crypto.subtle.importKey('raw', e.encode(code), 'PBKDF2', false, ['deriveBits']);

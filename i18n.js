@@ -14,7 +14,7 @@ const TEXT = {
     sendLink: '📤 Poslať odkaz',
     copied: 'Odkaz je skopírovaný.',
     expires: 'Hra je uložená zašifrovane a po 30 dňoch sa zmaže. Otvorí ju každý, kto má kód.',
-    codePh: 'Kód hry',
+    codePh: 'Kód hry alebo odkaz',
     openCode: '▶️ Otvoriť hru',
     badCode: 'Kód má 12 znakov, napríklad ABCD-EFGH-JKLM.',
     noGame: 'Hra s týmto kódom neexistuje alebo už vypršala.',
@@ -30,6 +30,7 @@ const TEXT = {
     republish:'🔗 Zverejniť znova', changedNote:'Hra sa od zverejnenia zmenila. Zverejni ju znova, kód ostane rovnaký.', expiredNote:'Kód vypršal. Zverejni hru znova, kód ostane rovnaký.',
     copy:'Skopírovať hru', delGame:'Zmazať hru', delGameAsk:n=>`Zmazať hru „${n}“ aj s fotkami?`, importFile:'📥 Pridať hru zo súboru', backup:'Hry sú uložené len v tomto telefóne. Zálohu si spravíš v hre cez „Uložiť alebo poslať súbor“.',
     keep:'Uložiť do mojich hier', keepAsk:'V mojich hrách uvidíš fotky všetkých pokladov. Uložiť?', noSpace:'V telefóne nie je miesto, zmeny sa neuložili.',
+    scan:'Naskenovať QR', scanHint:'Namier foťák na QR kód hry.', scanOther:'Toto nie je QR kód hry Foto poklad.', camDenied:'Appka nemá povolený foťák. Povoľ ho v nastaveniach alebo opíš kód.', camFail:'Foťák sa nepodarilo spustiť. Opíš kód ručne.',
   },
   en: {
     title: 'Photo Treasure', loading: 'Getting photo matching ready… (the first time takes a while)', loadFail: 'The app could not load. Open it once with internet.',
@@ -45,7 +46,7 @@ const TEXT = {
     sendLink: '📤 Send the link',
     copied: 'Link copied.',
     expires: 'The game is stored encrypted and deleted after 30 days. Anyone with the code can open it.',
-    codePh: 'Game code',
+    codePh: 'Game code or link',
     openCode: '▶️ Open the game',
     badCode: 'The code has 12 characters, for example ABCD-EFGH-JKLM.',
     noGame: 'There is no game with this code, or it has expired.',
@@ -61,6 +62,7 @@ const TEXT = {
     republish:'🔗 Publish again', changedNote:'The game has changed since it was published. Publish it again, the code stays the same.', expiredNote:'The code has expired. Publish the game again, the code stays the same.',
     copy:'Copy the game', delGame:'Delete the game', delGameAsk:n=>`Delete the game “${n}” and its photos?`, importFile:'📥 Add a game from a file', backup:'Games are stored only on this phone. To back one up, open it and choose “Save or send a file”.',
     keep:'Save to my games', keepAsk:'My games shows the photos of all treasures. Save it?', noSpace:'The phone is out of space, changes were not saved.',
+    scan:'Scan the QR code', scanHint:'Point the camera at the game QR code.', scanOther:'This is not a Photo Treasure game code.', camDenied:'The app may not use the camera. Allow it in settings or type the code.', camFail:'The camera could not start. Type the code instead.',
   },
   ru: {
     title: 'Фотоклад', loading: 'Готовлю сравнение фотографий… (в первый раз это займёт время)', loadFail: 'Не удалось загрузить приложение. Откройте его один раз с интернетом.',
@@ -76,7 +78,7 @@ const TEXT = {
     sendLink: '📤 Отправить ссылку',
     copied: 'Ссылка скопирована.',
     expires: 'Игра хранится в зашифрованном виде и удаляется через 30 дней. Открыть её может любой, у кого есть код.',
-    codePh: 'Код игры',
+    codePh: 'Код игры или ссылка',
     openCode: '▶️ Открыть игру',
     badCode: 'В коде 12 символов, например ABCD-EFGH-JKLM.',
     noGame: 'Игры с таким кодом нет, или её срок истёк.',
@@ -92,6 +94,7 @@ const TEXT = {
     republish:'🔗 Опубликовать снова', changedNote:'После публикации игра изменилась. Опубликуйте её снова, код останется прежним.', expiredNote:'Срок кода истёк. Опубликуйте игру снова, код останется прежним.',
     copy:'Скопировать игру', delGame:'Удалить игру', delGameAsk:n=>`Удалить игру «${n}» вместе с фото?`, importFile:'📥 Добавить игру из файла', backup:'Игры хранятся только на этом телефоне. Чтобы сделать копию, откройте игру и выберите «Сохранить или отправить файл».',
     keep:'Сохранить в мои игры', keepAsk:'В моих играх видны фото всех кладов. Сохранить?', noSpace:'На телефоне нет места, изменения не сохранены.',
+    scan:'Сканировать QR', scanHint:'Наведите камеру на QR-код игры.', scanOther:'Это не QR-код игры «Фотоклад».', camDenied:'У приложения нет доступа к камере. Разрешите его в настройках или введите код.', camFail:'Не удалось включить камеру. Введите код вручную.',
   },
 };
 const LANGS = { sk: 'Slovenčina', en: 'English', ru: 'Русский' };
