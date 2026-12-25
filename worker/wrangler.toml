@@ -20,5 +20,10 @@ name = "AI_LIMIT"
 namespace_id = "1002"
 simple = { limit = 30, period = 60 }
 
+[[ratelimits]]
+name = "AUTH_LIMIT"
+namespace_id = "1003"
+simple = { limit = 30, period = 60 }
+
 [ai]
 binding = "AI"

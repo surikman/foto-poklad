@@ -34,7 +34,7 @@ button:active,.btn:active{opacity:.8}button:disabled{opacity:.5}
 label.f{display:block;font-size:15px;font-weight:600}
 .chk{display:flex;gap:12px;align-items:flex-start;min-height:44px;cursor:pointer}.chk input{width:24px;height:24px;flex:none;margin:1px 0 0;accent-color:var(--acc)}
 textarea{resize:none;field-sizing:content;min-height:76px!important}
-input[type=text],textarea{display:block;width:100%;min-height:50px;margin-top:6px;padding:11px 14px;border:1px solid var(--edge);border-radius:12px;background:var(--bg);color:var(--ink);font:17px system-ui,sans-serif}
+input[type=text],input[type=password],textarea{display:block;width:100%;min-height:50px;margin-top:6px;padding:11px 14px;border:1px solid var(--edge);border-radius:12px;background:var(--bg);color:var(--ink);font:17px system-ui,sans-serif}
 input::placeholder{color:var(--mut);opacity:1}
 input.code{font-family:ui-monospace,Menlo,monospace;letter-spacing:.04em}
 input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
@@ -52,6 +52,7 @@ small{display:flex;align-items:center;gap:5px;font-size:15px;line-height:1.4;col
 .seg{display:flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:14px;background:var(--card)}.seg button{min-height:44px;padding:8px;background:none;color:var(--mut);font-weight:500}.seg [aria-pressed=true]{background:var(--tint);border-color:var(--acc);color:var(--link);font-weight:600}
 .del{width:44px;min-height:44px;padding:0;margin-right:-10px;background:none;color:var(--mut)}
 .key{font:600 25px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.03em;text-align:center;white-space:nowrap}
+.key.long{font-size:min(20px,5vw);letter-spacing:0}
 .go{display:flex;margin-left:auto}.go svg.i{color:var(--edge)}
 .heat{--h:var(--mut);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;flex:1;padding:8px 0;text-align:center}
 .heat svg{width:min(232px,62vw,36vh);overflow:visible;fill:none;stroke:var(--line);stroke-width:7;stroke-linecap:round}
@@ -86,7 +87,7 @@ small{display:flex;align-items:center;gap:5px;font-size:15px;line-height:1.4;col
 </style></head><body><main><header class="top"><div id="nav" hidden></div><h1>Foto poklad</h1><div id="hl" class="hl" hidden></div></header><div id="app"></div></main>
 <script src="i18n.js"></script><script src="match.js"></script><script src="qr.js"></script><script src="jsqr.js"></script><script src="share.js"></script>
 <script>
-const VERSION=18,app=document.getElementById('app');
+const VERSION=19,app=document.getElementById('app');
 // S = hraná hra a obrazovka; games = moje hry, každá má v databáze vlastný záznam
 let S={game:[],found:{},screen:'home',cur:null,gid:null},games=[],cvr=null,busy=false,msg='',last=null,good=false,pos=null,watch=null,fixes=[],weak=false,lvl=null;
 // IndexedDB: fotky sa do localStorage nemusia zmestiť
@@ -113,14 +114,52 @@ const auto=()=>G().auto!==false;
 const trMsg=()=>['trLimit','trFail','trLater','needNet'].some(k=>msg===t_(k));
 // rozohraná hra sa prepíše len so súhlasom
 const leave=()=>{if(same(S))return!S.t0||!!S.end||confirm(t_('replaceRace'));const n=Object.keys(S.found).length;return!n||n===S.game.length||confirm(t_('replace'))};
-const load=async()=>{try{const d=await db;await new Promise(ok=>{const x=d.transaction('s'),o=x.objectStore('s'),r=o.get('S'),a=o.getAll(IDBKeyRange.bound('g:','g:\uffff'));x.oncomplete=()=>{if(r.result)S=r.result;games=a.result;ok()};x.onerror=x.onabort=ok})}catch(e){}
+const load=async()=>{try{const d=await db;await new Promise(ok=>{const x=d.transaction('s'),o=x.objectStore('s'),r=o.get('S'),a=o.getAll(IDBKeyRange.bound('g:','g:\uffff')),c=o.get('acc');x.oncomplete=()=>{if(r.result)S=r.result;games=a.result;acc=c.result||null;ok()};x.onerror=x.onabort=ok})}catch(e){}
  // staršia verzia mala jednu rozrobenú hru priamo v S
  if(S.draft){const{draft,hint,pub,mode}=S;delete S.draft;delete S.hint;delete S.pub;delete S.mode;if(draft.length||hint)newGame({draft,hint:hint||'',mode:mode||(draft.some(x=>x.gps)?'out':'in'),pub:pub?{code:pub,at:null}:null});await save()}};
 function el(t,p={},...k){const e=document.createElement(t);Object.assign(e,p);e.append(...k);return e}
+// --- Účet (acc, api a šifrovanie sú v share.js). adm = načítané zoznamy správcu, neukladajú sa; S.ret = kam sa vrátiť po prihlásení
+let adm={},setupCode='';
+const boss=()=>acc?.role==='admin';
+const putAcc=async a=>{acc=a;if(!a)adm={};try{const o=(await db).transaction('s','readwrite').objectStore('s');if(a)o.put(a,'acc');else o.delete('acc')}catch(e){}};
+const VOLATILE=['scan','acc','all','adm','makers','setup'];
+function toLogin(){if(['make','item'].includes(S.screen))S.ret=S.screen;S.screen='acc'}
+const login=text=>run(async()=>{const a=await signIn(text);await putAcc(a);if(S.ret)S.screen=S.ret;S.ret=null;msg=t_('loggedIn');good=true});
+const openAll=()=>run(async()=>{adm.list=await allGames();S.screen='all'});
+const openMakers=()=>run(async()=>{adm.makers=(await apiJson('/makers')).sort((a,b)=>b.t-a.t);adm.fresh=null;S.screen='makers'});
+const openOne=x=>run(async()=>{const d=x.code?await download(x.code):null;if(d)check(d);adm.one={x,d};S.screen='adm';scrollTo(0,0)});
+// zverejnená kópia preč; hra v telefóne ostáva
+async function unpublish(id,code){await removeGame(id);for(const g of games)if(g.pub&&g.pub.code===code){g.pub=null;try{(await db).transaction('s','readwrite').objectStore('s').put(g,'g:'+g.id)}catch(e){}}}
+const mb=n=>(n/1048576).toLocaleString(lang,{maximumFractionDigits:1})+' MB';
+const byWho=x=>!x.o?t_('byUnknown'):x.o==='admin'?t_('byAdmin'):x.by;
+function form(name,type,text,f,p={}){const i=el('input',{type,required:true,...p}),b=btn(text,null);b.type='submit';return el('form',{className:'card stack',onsubmit:e=>{e.preventDefault();f(i)}},el('label',{className:'f'},name,i),...(msg?[note()]:[]),b)}
+function accountScreen(put){
+ const s=S.screen;
+ if(s==='setup'){put(el('h2',{textContent:t_('setupTitle')}),el('p',{textContent:t_('setupIntro')}),form(t_('newPass'),'password',t_('setupBtn'),i=>{const v=i.value;run(async()=>{await putAcc(await setupAdmin(setupCode,v));setupCode='';S.screen='acc';msg=t_('loggedIn');good=true})},{minLength:12,autocomplete:'new-password'}),el('small',{textContent:t_('setupWarn')}));return}
+ if(s==='acc'&&!acc){put(el('h2',{textContent:t_('login')}),el('p',{textContent:t_('loginIntro')}),form(t_('loginPh'),'password',t_('login'),i=>login(i.value),{autocomplete:'current-password'}),el('small',{textContent:t_('adminSees')}));return}
+ if(s==='acc'){put(el('h2',{textContent:boss()?t_('adminAcc'):acc.name}),...(msg?[note()]:[]),el('p',{textContent:t_(boss()?'adminNote':'makerNote')}));
+  put(el('div',{className:'card menu'},...(boss()?[btn(t_('allGames'),openAll,'quiet','games'),btn(t_('makers'),openMakers,'quiet','user')]:[]),btn(t_('logout'),()=>{if(!confirm(t_(boss()?'logoutAdmin':'logoutAsk')))return;run(()=>putAcc(null))},'quiet','x')));return}
+ if(s==='makers'){put(el('h2',{textContent:t_('makers')}),el('p',{textContent:t_('makersIntro')}));
+  const f=adm.fresh;if(f)put(el('div',{className:'card stack'},el('b',{textContent:f.name}),el('p',{className:'key long',textContent:showCode(f.code)}),el('small',{textContent:t_('codeOnce')}),btn(t_('sendMaker'),()=>shareUrl(makerLink(f.code)))));
+  put(form(t_('makerName'),'text',t_('addMaker'),i=>{const name=i.value.trim();if(!name)return;run(async()=>{const code=newMaker(),m=await apiJson('/makers',post({name,token:(await secret(code)).token}));adm.makers=[m,...adm.makers];adm.fresh={name:m.name,code}})},{maxLength:40,autocomplete:'off'}));
+  if(adm.makers.length)put(el('div',{className:'card list'},...adm.makers.map(m=>el('div',{className:'row'},el('span',{className:'num'},icon('user')),el('span',{className:'t'},el('span',{textContent:m.name}),el('small',{textContent:t_('since',day(m.t))})),
+   el('button',{type:'button',className:'del',title:t_('del'),ariaLabel:t_('del')+': '+m.name,onclick:()=>{if(!confirm(t_('delMakerAsk',m.name)))return;run(async()=>{await apiJson('/makers/'+m.hash,{method:'DELETE'});adm.makers=adm.makers.filter(x=>x!==m);adm.fresh=null})}},icon('trash'))))));return}
+ if(s==='all'){put(el('h2',{textContent:t_('allGames')}),el('small',{textContent:t_('allSum',adm.list.length,mb(adm.list.reduce((z,x)=>z+(x.size||0),0)))}));if(msg)put(note());
+  if(adm.list.length)put(el('div',{className:'card list'},...adm.list.map(x=>el('button',{type:'button',className:'row',onclick:()=>openOne(x)},el('span',{className:'t'},el('span',{textContent:x.name||t_(x.code?'noName':'oldGame')}),el('small',{textContent:byWho(x)+(x.t?' · '+day(x.t)+' · '+mb(x.size):'')}),...(x.exp?[el('small',{textContent:t_('validTo',day(x.exp*1000))})]:[])),el('span',{className:'go'},icon('next'))))));
+  else put(el('p',{textContent:t_('noGames')}));
+  put(btn(t_('reload'),openAll,'sec'));return}
+ const{x,d}=adm.one,sm=same(d);
+ put(el('h2',{textContent:x.name||t_(x.code?'noName':'oldGame')}),el('small',{textContent:byWho(x)+(x.t?' · '+day(x.t)+' · '+mb(x.size):'')}));if(msg)put(note());
+ if(d){put(el('div',{className:'card stack'},el('p',{className:'key',textContent:showCode(x.code)}),qrCanvas(gameLink(x.code)),btn(t_('sendLink'),()=>shareUrl(gameLink(x.code))),...(x.exp?[el('small',{textContent:t_('validTo',day(x.exp*1000))})]:[])));
+  put(el('div',{className:'card list'},...d.items.map((y,i)=>el('div',{className:'row'},el('img',{className:'th',src:y.photo,alt:''}),el('span',{className:'t',textContent:sm?t_('photoN',i+1):hintOf(y)||t_('noHintItem')})))))}
+ else put(el('p',{textContent:t_('oldGameNote')}));
+ put(el('div',{className:'card menu'},...(d?[btn(t_('playHere'),()=>{if(!leave())return;setGame(structuredClone(d),x.code);go(playScreen())},'quiet','phone'),
+  btn(t_('keep'),()=>{newGame({draft:structuredClone(d.items),kind:kindOf(d),mode:d.mode==='in'?'in':'out',...(title(d)?{name:title(d)}:{})});go('make')},'quiet','games')]:[]),
+  btn(t_('delPub'),()=>{if(!confirm(t_('delPubAsk',x.name||t_('oldGame'))))return;run(async()=>{await unpublish(x.id,x.code);adm.list=adm.list.filter(y=>y!==x);adm.one=null;S.screen='all'})},'quiet danger','trash')))}
 // ikony namiesto emoji; emoji z textu ostáva v DOM skryté, aby textContent sedel s i18n.js
 const ICONS={compass:'M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19M15.8 8.2l-2.3 5.3-5.3 2.3 2.3-5.3z',camera:'M4 7.5h3.2L9 5h6l1.8 2.5H20a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1M12 9.7a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6',pin:'M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11M12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4',
  send:'M12 15V3.5M7.5 8 12 3.5 16.5 8M5 13v6.5h14V13',load:'M12 3.5V15M7.5 10.5 12 15l4.5-4.5M5 15v4.5h14V15',link:'M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',search:'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.3 15.3 20.5 20.5',
- next:'M9 5l7 7-7 7',back:'M15 5l-7 7 7 7',arrow:'M4.5 12h15M13 5.5l6.5 6.5-6.5 6.5',check:'M5 12.5l4.5 4.5L19 7.5',x:'M6 6l12 12M18 6L6 18',trash:'M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.3 11v5M13.7 11v5',pen:'M4.5 19.5l1-4L16 5l3 3L8.5 18.5zM13.5 7.5l3 3',phone:'M7.5 3h9a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1M11 18h2',copy:'M9 8.5h10.5V20H9zM15 8.5V4H4.5v11.5H9',globe:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3.5 9.5h17M3.5 14.5h17M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18',scan:'M4 8.5V4h4.5M15.5 4H20v4.5M20 15.5V20h-4.5M8.5 20H4v-4.5M8.5 8.5h7v7h-7z',games:'M4 5h16v5.5H4zM4 13.5h16V19H4z',cup:'M8 4h8v6a4 4 0 0 1-8 0zM8 5.5H4.5c0 3.5 1.3 5 3.8 5M16 5.5h3.5c0 3.5-1.3 5-3.8 5M12 14v5M8.5 19.5h7'};
+ next:'M9 5l7 7-7 7',back:'M15 5l-7 7 7 7',arrow:'M4.5 12h15M13 5.5l6.5 6.5-6.5 6.5',check:'M5 12.5l4.5 4.5L19 7.5',x:'M6 6l12 12M18 6L6 18',trash:'M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.3 11v5M13.7 11v5',pen:'M4.5 19.5l1-4L16 5l3 3L8.5 18.5zM13.5 7.5l3 3',phone:'M7.5 3h9a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1M11 18h2',copy:'M9 8.5h10.5V20H9zM15 8.5V4H4.5v11.5H9',globe:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3.5 9.5h17M3.5 14.5h17M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18',scan:'M4 8.5V4h4.5M15.5 4H20v4.5M20 15.5V20h-4.5M8.5 20H4v-4.5M8.5 8.5h7v7h-7z',games:'M4 5h16v5.5H4zM4 13.5h16V19H4z',user:'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4.5 20c.8-4 3.8-5.5 7.5-5.5s6.7 1.5 7.5 5.5',cup:'M8 4h8v6a4 4 0 0 1-8 0zM8 5.5H4.5c0 3.5 1.3 5 3.8 5M16 5.5h3.5c0 3.5-1.3 5-3.8 5M12 14v5M8.5 19.5h7'};
 const EMOJI={'📷':'camera','📍':'pin','📤':'send','📥':'load','🔗':'link','🔍':'search','▶️':'arrow','⬅️':'back','🙈':'pen'};
 function svg(t,a,...k){const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const n in a)e.setAttribute(n,a[n]);e.append(...k);return e}
 const icon=n=>svg('svg',{class:'i',viewBox:'0 0 24 24','aria-hidden':'true'},svg('path',{d:ICONS[n]}));
@@ -135,8 +174,8 @@ function trail(n,m){const i=el('i');i.style.width=100*n/m+'%';const e=el('div',{
 // vrstevnice ako na mape: čím bližšie, tým viac ich je zafarbených
 function rings(){const p=R=>'M'+Array.from({length:72},(_,i)=>{const a=i*Math.PI/36,r=R*(1+.05*Math.sin(2*a+.6)+.035*Math.sin(3*a+2));return(r*Math.cos(a)).toFixed(1)+' '+(r*Math.sin(a)*.94).toFixed(1)}).join('L')+'Z';
  return svg('svg',{viewBox:'-104 -100 208 200','aria-hidden':'true'},...[94,68,42].map((R,i)=>svg('path',{class:'r'+(i+1),d:p(R)})),svg('path',{class:'r4',d:'M-11 -11L11 11M11 -11L-11 11'}))}
-function go(s){const e=G();if(e&&s!=='make'&&s!=='item'&&!e.draft.length&&!e.hint)drop(e);S.screen=s;msg='';good=false;lvl=null;last=null;save();render();scrollTo(0,0)}
-async function run(f){if(busy)return;busy=true;msg='';good=false;render();try{await f()}catch(e){msg=t_(e?.text||'retry')}busy=false;save();render()}
+function go(s){const e=G();if(e&&s!=='make'&&s!=='item'&&!e.draft.length&&!e.hint&&!(s==='acc'&&S.ret))drop(e);if(s!=='acc')S.ret=null;S.screen=s;msg='';good=false;lvl=null;last=null;save();render();scrollTo(0,0)}
+async function run(f){if(busy)return;busy=true;msg='';good=false;render();try{await f()}catch(e){good=false;msg=t_(e?.text||'retry');if(e?.text==='needLogin')toLogin()}busy=false;save();render()}
 function fileBtn(text,accept,camera,cb,c=''){const i=el('input',{type:'file',accept});if(camera)i.setAttribute('capture','environment');i.onchange=()=>{const f=i.files[0];if(f)run(()=>cb(f)).then(()=>{if(cb===addAngle||cb===addAround)document.getElementById('shots')?.scrollIntoView()})};return el('label',{className:'btn '+c},...label(text),i)}
 const image=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src});
 function draw(im){const k=Math.min(1,640/Math.max(im.width,im.height)),c=el('canvas',{width:Math.round(im.width*k),height:Math.round(im.height*k)});c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c}
@@ -163,7 +202,7 @@ const mode=()=>G().mode;
 async function score(url,b){const a=await feats(url);try{return inliers(cvr,a,b)}finally{a.des.delete()}}
 async function detailed(f,use){const photo=await shrink(f),px=await pixels(photo),b=features(cvr,px);try{const self=selfScore(cvr,px,b);if(self<CLEAR){msg=t_('fewDetails');return}await use(photo,b,self)}finally{b.des.delete()}}
 const add=f=>detailed(f,async(photo,b,self)=>{const gps=mode()==='out'?await where():null,sm=same(G());S.edit=G().draft.push({photo,hint:sm?'':G().hint||'',gps})-1;if(!sm)G().hint='';touch();S.screen='item';scrollTo(0,0);if(self<EASY)msg=t_(same(G())?'hardSame':'hard');if(same(G()))return;
- const x=G().draft[S.edit];if(!auto()||!x.hint.trim())return;await save();try{await translate(x)}catch(e){msg=t_(e?.text==='trLimit'?'trLimit':'trLater')}});
+ const x=G().draft[S.edit];if(!acc||!auto()||!x.hint.trim())return;await save();try{await translate(x)}catch(e){msg=t_(e?.text==='trLimit'?'trLimit':'trLater')}});
 const addAngle=f=>detailed(f,async(photo,b)=>{const x=G().draft[S.edit];let n=0;for(const u of[x.photo,...(x.more||[])])n=Math.max(n,await score(u,b));x.more=[...(x.more||[]),photo];touch();good=n>=PASS;msg=t_(good?'goodShot':'weakShot')});
 const addAround=f=>detailed(f,async photo=>{G().draft[S.edit].around=photo;touch()});
 async function attempt(f){const t=S.game[S.cur],photo=await shrink(f),b=await feats(photo);
@@ -235,7 +274,7 @@ async function open_(f){const d=JSON.parse(await f.text());check(d);if(leave())s
 async function import_(f){const d=JSON.parse(await f.text());check(d);newGame({draft:d.items,kind:kindOf(d),mode:d.mode==='in'?'in':'out',...(title(d)?{name:title(d)}:{})});S.screen='make'}
 async function publish(){const g=G();g.pub={code:await upload(payload(),g.pub?.code),at:Date.now()}}
 const doPublish=()=>run(publish).then(()=>document.querySelector('canvas')?.scrollIntoView({block:'center'}));
-async function sendLink(){const url=gameLink(G().pub.code);if(navigator.share){try{await navigator.share({title:t_('title'),url});return}catch(e){if(e.name==='AbortError')return}}try{await navigator.clipboard.writeText(url);msg=t_('copied');good=true}catch(e){msg=url}render()}
+async function shareUrl(url){if(navigator.share){try{await navigator.share({title:t_('title'),url});return}catch(e){if(e.name==='AbortError')return}}try{await navigator.clipboard.writeText(url);msg=t_('copied');good=true}catch(e){msg=url}render()}
 function join(text){const c=cleanCode(text);if(!c){good=false;msg=t_('badCode');render();return}const again=c===S.code&&S.game.length;if(again&&(S.t0||Object.keys(S.found).length))return go(playScreen());if(!leave())return;run(async()=>{let d;try{d=await download(c)}catch(e){if(again&&e.text==='needNet'){S.screen=playScreen();return}throw e}setGame(d,c)})}
 // skener: obraz z kamery sa číta len v telefóne
 let cam=null;
@@ -252,13 +291,15 @@ async function startScan(){
    if(q?.data){const code=cleanCode(q.data);if(code){go('home');join(code);return}const p=document.getElementById('scanmsg');if(p&&p.textContent!==t_('scanOther'))p.textContent=t_('scanOther')}}
   me.t=setTimeout(tick,120)};tick()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&cam?.stream)go('home')});
-function fromLink(){const h=location.hash.slice(1);if(!h||!cvr)return;history.replaceState({d:0,s:'home'},'',location.pathname);S.screen='home';join(h)}
+function fromLink(){const h=location.hash.slice(1);if(!h||!cvr)return;history.replaceState({d:0,s:'home'},'',location.pathname);S.screen='home';
+ const mk=cleanMaker('#'+h),st=cleanMaker('#'+h,'s');
+ if(/^s-/i.test(h)&&st){setupCode=st;go('setup')}else if(/^t-/i.test(h)&&mk){go('acc');login(mk)}else join(h)}
 addEventListener('hashchange',fromLink);
 // prepínač jazyka: na úvode celé názvy, na ostatných obrazovkách skratky v hlavičke
 const langBtns=name=>Object.keys(LANGS).map(l=>{const b=btn(name(l),()=>{const y=scrollY;setLang(l);msg='';render();scrollTo(0,y)});b.lang=l;b.ariaLabel=LANGS[l];b.setAttribute('aria-pressed',l===lang);return b});
 // história prehliadača kopíruje cestu od úvodu, takže swipe späť robí to isté ako tlačidlo späť
-const UP={list:'home',race:'home',one:'list',scan:'home',games:'home',make:'games',item:'make'};
-const path=s=>UP[s]?[...path(UP[s]),s]:[s];
+const UP={list:'home',race:'home',one:'list',scan:'home',games:'home',make:'games',item:'make',acc:'home',all:'acc',adm:'all',makers:'acc',setup:'home'};
+const up=s=>s==='acc'&&S.ret||UP[s],path=s=>up(s)?[...path(up(s)),s]:[s];
 let moving=false;
 function sync(){
  if(moving||busy||!cvr)return;
@@ -276,7 +317,9 @@ function render(){
  if(S.screen==='one'&&!S.game[S.cur])S.screen='list';
  if((S.screen==='list'||S.screen==='race')&&!S.game.length)S.screen='home';
  setTimeout(sync);setTimeout(()=>refresh());
- app.replaceChildren();const put=(...n)=>app.append(...n),sub=cvr&&!busy&&{scan:['back','home'],make:['myGames','games'],games:['home','home'],list:['home','home'],race:['home','home'],one:['others','list'],item:['back','make']}[S.screen];
+ if(['all','adm','makers'].includes(S.screen)&&!(boss()&&adm[{all:'list',adm:'one',makers:'makers'}[S.screen]]))S.screen='acc';
+ if(S.screen==='setup'&&!setupCode)S.screen='home';
+ app.replaceChildren();const put=(...n)=>app.append(...n),sub=cvr&&!busy&&{scan:['back','home'],make:['myGames','games'],games:['home','home'],list:['home','home'],race:['home','home'],one:['others','list'],item:['back','make'],acc:['back',up('acc')],all:['back','acc'],adm:['back','all'],makers:['back','acc'],setup:['home','home']}[S.screen];
  const nav=document.getElementById('nav'),h1=document.querySelector('h1');h1.replaceChildren(icon('compass'),t_('title'));
  h1.parentNode.className=sub||busy?'':'top';
  const hl=document.getElementById('hl'),sw=sub&&S.screen!=='scan';hl.hidden=!sw;h1.className=sw?'sr':'';hl.replaceChildren(...(sw?langBtns(l=>l.toUpperCase()):[]));nav.hidden=!sub;nav.replaceChildren(...(sub?[btn(t_(sub[0]),()=>go(sub[1]),'nav','back')]:[]));
@@ -290,20 +333,20 @@ function render(){
   const h=el('input',{type:'text',maxLength:300,value:G().hint||'',oninput:()=>{G().hint=h.value;saveSoon()}}),g=G(),nm=el('input',{type:'text',value:g.name,maxLength:60,oninput:()=>{g.name=nm.value;saveSoon()}});
   put(el('label',{className:'f'},t_('gameName'),nm));
   if(g.pub){const old=expired(g),re=g.draft.length&&(old||g.pub.dirty);put(el('div',{className:'card stack'},el('p',{className:'key',textContent:showCode(g.pub.code)}),qrCanvas(gameLink(g.pub.code)),
-   ...(re?[el('p',{className:'note',textContent:t_(old?'expiredNote':'changedNote')}),btn(t_('republish'),doPublish)]:[]),...(old?[]:[btn(t_('sendLink'),sendLink,re?'sec':'')]),
-   ...(ends(g)&&!old?[el('small',{textContent:t_('validTo',day(ends(g)))})]:[]),el('small',{textContent:t_('expires')})))}
+   ...(re?[el('p',{className:'note',textContent:t_(old?'expiredNote':'changedNote')}),btn(t_('republish'),doPublish)]:[]),...(old?[]:[btn(t_('sendLink'),()=>shareUrl(gameLink(g.pub.code)),re?'sec':'')]),
+   ...(ends(g)&&!old?[el('small',{textContent:t_('validTo',day(ends(g)))})]:[]),el('small',{textContent:t_('expires')}),btn(t_('delPub'),()=>{if(!confirm(t_('unpubAsk')))return;run(async()=>unpublish((await derive(g.pub.code)).id,g.pub.code))},'quiet danger','trash')))}
   const md=mode(),sm=same(g);put(el('div',{className:'stack',style:'gap:8px'},el('b',{textContent:t_('kindQ'),style:'font-size:15px'}),el('div',{className:'seg'},...['treasure','same'].map(k=>{const b=btn(t_(k==='same'?'kindSame':'kindTreasure'),()=>{if(k===kindOf(g))return;g.kind=k;touch();msg='';save();render()});b.setAttribute('aria-pressed',k===kindOf(g));return b})),el('small',{textContent:t_(sm?'kindSameNote':'kindTreasureNote')})));
   put(el('div',{className:'stack',style:'gap:8px'},el('b',{textContent:t_('modeQ'),style:'font-size:15px'}),el('div',{className:'seg'},...['in','out'].map(k=>{const b=btn(t_(k==='in'?'modeIn':'modeOut'),()=>{if(k===md)return;G().mode=k;touch();msg='';save();render()});b.setAttribute('aria-pressed',k===md);return b})),el('small',{textContent:t_(sm?(md==='in'?'sameInNote':'sameOutNote'):md==='in'?'modeInNote':'modeOutNote')})));
-  put(el('h2',{className:'m',textContent:t_(sm?'makeSame':'makeIntro',G().draft.length+1)}),el('div',{className:'stack'},...(sm?[el('p',{textContent:t_('makeSameHow')})]:[el('label',{className:'f'},t_('hintPh'),h),el('label',{className:'chk'},el('input',{type:'checkbox',checked:auto(),onchange:e=>{g.auto=e.target.checked;save()}}),el('span',{},t_('autoTr'),el('small',{textContent:t_('trNote')})))]),...(msg?[note()]:[]),fileBtn(t_(sm?'shootPlace':'shootTreasure'),'image/*',true,add,G().draft.length?'sec':'')));
+  put(el('h2',{className:'m',textContent:t_(sm?'makeSame':'makeIntro',G().draft.length+1)}),el('div',{className:'stack'},...(sm?[el('p',{textContent:t_('makeSameHow')})]:[el('label',{className:'f'},t_('hintPh'),h),el('label',{className:'chk'},el('input',{type:'checkbox',checked:auto(),onchange:e=>{g.auto=e.target.checked;save()}}),el('span',{},t_('autoTr'),el('small',{textContent:t_(acc?'trNote':'trLogin')})))]),...(msg?[note()]:[]),fileBtn(t_(sm?'shootPlace':'shootTreasure'),'image/*',true,add,G().draft.length?'sec':'')));
   if(G().draft.length)put(el('div',{className:'card list'},...G().draft.map((x,i)=>el('div',{className:'row'},el('button',{type:'button',className:'open',onclick:()=>{S.edit=i;go('item')}},el('img',{className:'th',src:x.photo,alt:''}),
    el('span',{className:'t',style:'flex:1;min-width:0;overflow-wrap:anywhere'},el('span',{textContent:sm?t_('photoN',i+1):x.hint||t_('noHintItem')}),el('small',{textContent:sm?t_(!x.test?'testNone':x.test.ok?'testYes':'testNo'):t_('shots',1+(x.more?.length||0))}),sm&&md==='in'?'':md==='in'?el('small',{textContent:t_(x.around?'aroundOk':'aroundNo')}):el('small',{},...label(t_(x.gps?'gpsSaved':'gpsNone')))),el('span',{className:'go'},icon('next'))),
    el('button',{type:'button',className:'del',title:t_('del'),ariaLabel:t_('del')+': '+(sm?t_('photoN',i+1):x.hint||t_('treasure',i+1)),onclick:()=>{if(!confirm(t_(sm?'delAskSame':'delAsk')))return;G().draft.splice(i,1);touch();save();render()}},icon('trash'))))));
   const need=sm?[]:G().draft.filter(x=>!translated(x));if(need.length)put(el('div',{className:'card stack'},el('p',{textContent:t_('trMissing',need.length)}),btn(t_('trAll'),()=>run(async()=>{for(const x of need)await translate(x)}),'sec','globe'),el('small',{textContent:t_('trNote')})));
-  if(!g.pub&&G().draft.length)put(btn(t_('publish'),doPublish));
+  if(!g.pub&&G().draft.length)put(el('div',{className:'stack',style:'gap:8px'},btn(t_('publish'),doPublish),el('small',{textContent:t_(acc?'adminSees':'pubLogin')})));
   put(el('div',{className:'card menu'},...(G().draft.length?[btn(t_('playHere'),()=>{if(!leave())return;S.game=G().draft.slice();S.gmode=mode();S.title=g.name;S.own=true;S.order=null;S.kind=kindOf(g);S.found={};resetRace();S.code=null;S.cur=null;go(playScreen())},'quiet','phone'),
    ...(g.pub&&!g.pub.dirty&&!expired(g)?[btn(t_('republish'),doPublish,'quiet')]:[]),btn(t_('share'),share,'quiet'),
    btn(t_('copy'),()=>{newGame({name:(g.name+' 2').slice(0,60),mode:g.mode,kind:g.kind,auto:g.auto,draft:structuredClone(g.draft)});go('make')},'quiet','copy')]:[]),
-   btn(t_('delGame'),()=>{if(g.draft.length&&!confirm(t_('delGameAsk',g.name)))return;drop(g);go(games.length?'games':'home')},'quiet danger','trash')));
+   btn(t_('delGame'),()=>{if(g.draft.length&&!confirm(t_(g.pub&&!expired(g)?'delGamePub':'delGameAsk',g.name)))return;drop(g);go(games.length?'games':'home')},'quiet danger','trash')));
  }else if(S.screen==='scan'){
   if(!cam)startScan();const p=el('p',{id:'scanmsg',textContent:t_('scanHint')});p.setAttribute('role','status');
   put(el('h2',{textContent:t_('scan')}),el('div',{className:'scan'},cam.v,el('i')),p);
@@ -315,6 +358,7 @@ function render(){
    el('span',{className:'t'},el('span',{textContent:g.name||t_('noName')}),el('small',{textContent:t_(same(g)?'countSame':'count',g.draft.length)+' · '+t_(g.mode==='in'?'modeIn':'modeOut')}),
     ...(g.pub?[el('small',{textContent:expired(g)?t_('expiredShort'):g.pub.dirty?t_('changedShort'):ends(g)?t_('validTo',day(ends(g))):showCode(g.pub.code)})]:[])),el('span',{className:'go'},icon('next'))))));
   put(btn(t_('make'),()=>{newGame();go('make')}),el('div',{className:'card menu'},fileBtn(t_('importFile'),'.json,application/json',false,import_,'quiet')),el('small',{textContent:t_('backup')}));
+ }else if(VOLATILE.includes(S.screen)){accountScreen(put);
  }else if(S.screen==='race'){raceScreen(put);
  }else if(S.screen==='item'&&same(G())){
   const x=G().draft[S.edit];
@@ -358,7 +402,7 @@ function render(){
   if(g)put(el('div',{className:'card stack'},el('p',{className:'serif',style:'font-size:21px',textContent:t_(same(S)?'foundOf':'score',n,g)}),trail(n,g),btn(t_(same(S)?(S.end?'showResult':S.t0?'resumeRace':'openRace'):'search'),()=>go(playScreen()),'',same(S)?'arrow':'')));
   put(el('div',{className:'card stack',style:'padding-bottom:6px'},el('label',{className:'f'},t_('codePh'),c),...(msg?[note()]:[]),btn(t_('openCode'),()=>join(c.value),g?'sec':''),btn(t_('scan'),()=>go('scan'),'sec','scan'),fileBtn(t_('openFile'),'.json,application/json',false,open_,'quiet')));
   const mk=btn(t_('make'),()=>{newGame();go('make')},'quiet'),my=btn(t_('myGames')+' ('+games.length+')',()=>go('games'),'quiet','games');for(const b of[mk,my])b.append(el('span',{className:'go'},icon('next')));
-  put(el('div',{className:'card menu'},...(games.length?[my]:[]),mk));
+  put(el('div',{className:'card menu'},...(games.length?[my]:[]),mk,btn(!acc?t_('login'):boss()?t_('adminAcc'):t_('accOf',acc.name),()=>go('acc'),'quiet','user')));
   put(el('div',{className:'langs'},...langBtns(l=>LANGS[l])),el('small',{className:'ver',textContent:t_('version',VERSION)}));
  }
 }
@@ -372,6 +416,6 @@ if('serviceWorker'in navigator){const sw=navigator.serviceWorker,had=!!sw.contro
 const sc=el('script',{src:'opencv.js',onerror:()=>{msg=t_('loadFail');render()}});
 sc.onload=async()=>{await load();let c=window.cv;if(c instanceof Promise)c=await c;else if(!c.Mat)await new Promise(ok=>c.onRuntimeInitialized=ok);
  // cv býva "thenable", preto ho nevraciame cez await
- delete c.then;cvr=c;if(S.screen==='scan')S.screen='home';render();fromLink()};
+ delete c.then;cvr=c;if(VOLATILE.includes(S.screen))S.screen='home';S.ret=null;render();fromLink()};
 document.body.append(sc);
 </script></body></html>
