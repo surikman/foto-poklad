@@ -7,6 +7,7 @@ Hra na hľadanie pokladu: organizátor odfotí miesta s nápovedami, pošle súb
 - index.html: UI, IndexedDB. Režim Vnútri: teplo/zima z fotiek (zábery pokladu + okolie), GPS sa neukladá. Režim Vonku: vyhladená GPS. Staré hry bez `mode` = Vonku.
 - Moje hry: `games`, každá hra má v IndexedDB záznam `g:<id>`; `S` drží hranú hru a obrazovku. Opätovné zverejnenie použije ten istý kód.
 - Späť: `UP` určuje nadradenú obrazovku, `sync()` podľa nej drží históriu prehliadača, takže swipe = tlačidlo späť. Novú obrazovku pridaj do `UP`.
+- Poradie pokladov je na každom telefóne náhodné (`S.order`), zamieša sa pri otvorení hry.
 - match.js: ORB + RANSAC, vracia počet zhodných bodov; PASS 20 = nájdené, NEAR 12 = blízko. sw.js: offline cache (pri zmene súborov zvýš verziu V).
 - Otestované len v headless Chromium na syntetických obrázkoch, nie na telefóne.
 ## Ďalšie kroky

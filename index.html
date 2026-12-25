@@ -98,6 +98,8 @@ const others=x=>Object.keys(LANGS).filter(l=>l!==srcOf(x));
 const hintOf=x=>srcOf(x)===lang?x.hint:x.tr?.[lang]||x.hint;
 const translated=x=>!x.hint||(x.trOf===x.hint&&others(x).every(l=>x.tr?.[l]));
 async function translate(x){const text=x.hint.trim(),r=await translateHint(text);x.hint=text;x.src=r.lang;x.tr={sk:r.sk,en:r.en,ru:r.ru};if(LANGS[r.lang])delete x.tr[r.lang];x.trOf=text;touch()}
+// každý telefón má vlastné náhodné poradie; found a cur ostávajú podľa pôvodných čísel
+const order=()=>{if(S.order?.length!==S.game.length){const o=S.game.map((_,i)=>i);for(let i=o.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[o[i],o[j]]=[o[j],o[i]]}S.order=o;save()}return S.order};
 const auto=()=>G().auto!==false;
 const trMsg=()=>['trLimit','trFail','trLater','needNet'].some(k=>msg===t_(k));
 // rozohraná hra sa prepíše len so súhlasom
@@ -163,7 +165,7 @@ async function share(){const file=new File([JSON.stringify(payload())],`hra-pokl
  const a=el('a',{href:URL.createObjectURL(file),download:file.name});a.click()}
 const title=d=>typeof d.name==='string'?d.name.slice(0,60):'';
 function check(d){if(d.poklad!==1||!d.items?.length||!d.items.every(x=>[x.photo,...(x.more||[]),...(x.around?[x.around]:[])].every(p=>typeof p==='string'&&p.startsWith('data:image/'))&&[x.hint||'',x.src||'',...Object.values(x.tr||{})].every(s=>typeof s==='string')))throw 0;d.items.forEach(x=>{x.hint=x.hint||''})}
-function setGame(d,code){check(d);S.title=title(d);S.own=false;S.game=d.items;S.gmode=d.mode==='in'?'in':'out';S.found={};S.code=code;S.cur=null;last=null;S.screen='list'}
+function setGame(d,code){check(d);S.title=title(d);S.own=false;S.order=null;S.game=d.items;S.gmode=d.mode==='in'?'in':'out';S.found={};S.code=code;S.cur=null;last=null;S.screen='list'}
 async function open_(f){const d=JSON.parse(await f.text());check(d);if(leave())setGame(d,null)}
 async function import_(f){const d=JSON.parse(await f.text());check(d);newGame({draft:d.items,mode:d.mode==='in'?'in':'out',...(title(d)?{name:title(d)}:{})});S.screen='make'}
 async function publish(){const g=G();g.pub={code:await upload(payload(),g.pub?.code),at:Date.now()}}
@@ -232,7 +234,7 @@ function render(){
    el('button',{type:'button',className:'del',title:t_('del'),ariaLabel:t_('del')+': '+(x.hint||t_('treasure',i+1)),onclick:()=>{if(!confirm(t_('delAsk')))return;G().draft.splice(i,1);touch();save();render()}},icon('trash'))))));
   const need=G().draft.filter(x=>!translated(x));if(need.length)put(el('div',{className:'card stack'},el('p',{textContent:t_('trMissing',need.length)}),btn(t_('trAll'),()=>run(async()=>{for(const x of need)await translate(x)}),'sec','globe'),el('small',{textContent:t_('trNote')})));
   if(!g.pub&&G().draft.length)put(btn(t_('publish'),doPublish));
-  put(el('div',{className:'card menu'},...(G().draft.length?[btn(t_('playHere'),()=>{if(!leave())return;S.game=G().draft.slice();S.gmode=mode();S.title=g.name;S.own=true;S.found={};S.code=null;S.cur=null;go('list')},'quiet','phone'),
+  put(el('div',{className:'card menu'},...(G().draft.length?[btn(t_('playHere'),()=>{if(!leave())return;S.game=G().draft.slice();S.gmode=mode();S.title=g.name;S.own=true;S.order=null;S.found={};S.code=null;S.cur=null;go('list')},'quiet','phone'),
    ...(g.pub&&!g.pub.dirty&&!expired(g)?[btn(t_('republish'),doPublish,'quiet')]:[]),btn(t_('share'),share,'quiet'),
    btn(t_('copy'),()=>{newGame({name:(g.name+' 2').slice(0,60),mode:g.mode,auto:g.auto,draft:structuredClone(g.draft)});go('make')},'quiet','copy')]:[]),
    btn(t_('delGame'),()=>{if(g.draft.length&&!confirm(t_('delGameAsk',g.name)))return;drop(g);go(games.length?'games':'home')},'quiet danger','trash')));
@@ -265,8 +267,8 @@ function render(){
   const n=Object.keys(S.found).length,all=n===S.game.length;if(S.title)put(el('small',{textContent:S.title}));
   put(el('div',{className:'stack'},el('h2',{className:all?'win':''},...(all?[icon('cup')]:[]),el('span',{textContent:plain(all?t_('allFound',n):t_('score',n,S.game.length))})),trail(n,S.game.length)));
   if(!all)put(el('p',{textContent:t_('pick')}));
-  put(el('div',{className:'card list'},...S.game.map((x,i)=>{const ok=S.found[i];return el('button',{type:'button',className:'row',onclick:()=>{S.cur=i;go('one')}},
-   el('span',{className:'num'+(ok?' ok':'')},ok?icon('check'):String(i+1)),el('span',{className:'t'},el('span',{textContent:hintOf(x)||t_('treasure',i+1)}),...(ok?[el('small',{textContent:plain(t_('found'))})]:[])),
+  put(el('div',{className:'card list'},...order().map((i,pos)=>{const x=S.game[i],ok=S.found[i];return el('button',{type:'button',className:'row',onclick:()=>{S.cur=i;go('one')}},
+   el('span',{className:'num'+(ok?' ok':'')},ok?icon('check'):String(pos+1)),el('span',{className:'t'},el('span',{textContent:hintOf(x)||t_('treasure',pos+1)}),...(ok?[el('small',{textContent:plain(t_('found'))})]:[])),
    ok?el('img',{className:'th s',src:x.photo,alt:''}):el('span',{className:'go'},icon('next')))})));
   if(!S.own)put(el('div',{className:'card menu'},btn(t_('keep'),()=>{if(!confirm(t_('keepAsk')))return;newGame({draft:structuredClone(S.game),mode:S.gmode==='in'?'in':'out',...(S.title?{name:S.title}:{})});go('make')},'quiet','games')));
  }else if(S.screen==='one'){
