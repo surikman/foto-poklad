@@ -1,5 +1,5 @@
 // Uloženie zašifrovanej hry: PUT/GET /g/<id>. Kľúč ani kód hry sem nikdy nejdú.
-const MAX = 10 * 1024 * 1024, TTL = 30 * 24 * 3600;
+const MAX = 20 * 1024 * 1024, TTL = 30 * 24 * 3600;
 export default {
   async fetch(req, env) {
     const origin = req.headers.get('Origin'), ok = origin === env.ORIGIN;

@@ -1,4 +1,6 @@
-// porovnanie fotiek: ORB body + geometrická kontrola (RANSAC)
+// porovnanie fotiek: ORB body + geometrická kontrola (RANSAC); výsledok = počet zhodných bodov
+// namerané: cudzie fotky najviac 9, správne takmer vždy cez 20
+const PASS = 20, NEAR = 12;
 function features(cv, imageData) {
   const src = cv.matFromImageData(imageData), gray = new cv.Mat(), mask = new cv.Mat();
   const kp = new cv.KeyPointVector(), des = new cv.Mat(), orb = new cv.ORB(1200);
@@ -30,16 +32,10 @@ function inliers(cv, a, b) {
   const P = cv.matFromArray(good.length, 1, cv.CV_32FC2, p), Q = cv.matFromArray(good.length, 1, cv.CV_32FC2, q), mask = new cv.Mat();
   const H = cv.findHomography(P, Q, cv.RANSAC, 5, mask);
   let n = 0;
-  if (!H.empty()) for (let i = 0; i < mask.rows; i++) n += mask.data[i];
+  // zrkadlené alebo skolabované zobrazenie nie je tá istá vec
+  const h = H.empty() ? null : H.data64F, area = h ? (h[0] * h[4] - h[1] * h[3]) / (h[8] * h[8]) : 0;
+  if (area > 0.03 && area < 30) for (let i = 0; i < mask.rows; i++) n += mask.data[i];
   P.delete(); Q.delete(); mask.delete(); H.delete();
   return n;
 }
-function percent(n) {
-  const k = [[0,0],[7,15],[12,40],[20,65],[35,90],[70,100]];
-  for (let i = 1; i < k.length; i++) if (n <= k[i][0]) {
-    const [x0,y0] = k[i-1], [x1,y1] = k[i];
-    return Math.round(y0 + (y1-y0)*(n-x0)/(x1-x0));
-  }
-  return 100;
-}
-if (typeof module !== 'undefined') module.exports = { features, inliers, percent };
+if (typeof module !== 'undefined') module.exports = { features, inliers, PASS, NEAR };
