@@ -65,15 +65,17 @@ small{display:flex;align-items:center;gap:5px;font-size:15px;line-height:1.4;col
 .scan{position:relative;aspect-ratio:3/4;max-height:62vh;border-radius:16px;overflow:hidden;background:#000}.scan video{width:100%;height:100%;object-fit:cover;display:block}
 .scan i{position:absolute;inset:0;margin:auto;width:64%;aspect-ratio:1;border:3px solid #fff;border-radius:18px;box-shadow:0 0 0 999px #0006}
 .dock{position:sticky;bottom:0;margin-top:auto!important;padding:10px 0 max(4px,env(safe-area-inset-bottom));background:var(--bg)}
+.hl{display:flex;flex:none;margin-right:-8px}.hl button{width:44px;min-height:44px;padding:0;background:none;color:var(--mut);font-size:15px;font-weight:500}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .langs{display:flex;justify-content:center;gap:4px;margin-top:auto!important;padding-top:12px}
 .langs button{width:auto;min-height:44px;padding:8px 12px;background:none;color:var(--mut);font-size:15px;font-weight:500}
-.langs [aria-pressed=true]{color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-color:var(--link);text-decoration-thickness:2px;text-underline-offset:6px}
+.langs [aria-pressed=true],.hl [aria-pressed=true]{color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-color:var(--link);text-decoration-thickness:2px;text-underline-offset:6px}
 .wait{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;flex:1;padding-bottom:18vh;text-align:center;color:var(--mut)}
 .wait svg.i{width:56px;height:56px;stroke-width:1.2;color:var(--link);animation:turn 3.2s ease-in-out infinite}
 @keyframes turn{0%,100%{transform:rotate(-24deg)}50%{transform:rotate(24deg)}}
 @media(prefers-reduced-motion:reduce){.wait svg.i{animation:none}}
 @media(max-width:350px){.open .go{display:none}button,.btn{font-size:16px;padding-left:10px;padding-right:10px;gap:8px}.quiet,.list>button{padding-left:0;padding-right:0}.key{font-size:22px}.card{padding:16px}.list{padding:0 16px}.menu{padding:4px 16px}}
-</style></head><body><main><header class="top"><div id="nav" hidden></div><h1>Foto poklad</h1></header><div id="app"></div></main>
+</style></head><body><main><header class="top"><div id="nav" hidden></div><h1>Foto poklad</h1><div id="hl" class="hl" hidden></div></header><div id="app"></div></main>
 <script src="i18n.js"></script><script src="match.js"></script><script src="qr.js"></script><script src="jsqr.js"></script><script src="share.js"></script>
 <script>
 const app=document.getElementById('app');
@@ -185,10 +187,13 @@ async function startScan(){
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&cam?.stream)go('home')});
 function fromLink(){const h=location.hash.slice(1);if(!h||!cvr)return;history.replaceState(null,'',location.pathname);S.screen='home';join(h)}
 addEventListener('hashchange',fromLink);
+// prepínač jazyka: na úvode celé názvy, na ostatných obrazovkách skratky v hlavičke
+const langBtns=name=>Object.keys(LANGS).map(l=>{const b=btn(name(l),()=>{const y=scrollY;setLang(l);msg='';render();scrollTo(0,y)});b.lang=l;b.ariaLabel=LANGS[l];b.setAttribute('aria-pressed',l===lang);return b});
 function render(){
  app.replaceChildren();const put=(...n)=>app.append(...n),sub=cvr&&!busy&&{scan:['back','home'],make:['myGames','games'],games:['home','home'],list:['home','home'],one:['others','list'],item:['back','make']}[S.screen];
  const nav=document.getElementById('nav'),h1=document.querySelector('h1');h1.replaceChildren(icon('compass'),t_('title'));
- h1.parentNode.className=sub||busy?'':'top';nav.hidden=!sub;nav.replaceChildren(...(sub?[btn(t_(sub[0]),()=>go(sub[1]),'nav','back')]:[]));
+ h1.parentNode.className=sub||busy?'':'top';
+ const hl=document.getElementById('hl'),sw=sub&&S.screen!=='scan';hl.hidden=!sw;h1.className=sw?'sr':'';hl.replaceChildren(...(sw?langBtns(l=>l.toUpperCase()):[]));nav.hidden=!sub;nav.replaceChildren(...(sub?[btn(t_(sub[0]),()=>go(sub[1]),'nav','back')]:[]));
  if(!cvr){put(wait(msg||t_('loading'),!msg));return}
  if(busy){put(wait(t_('busy'),true));return}
  if(S.screen!=='one'||S.gmode==='in')untrack();
@@ -259,7 +264,7 @@ function render(){
   put(el('div',{className:'card stack',style:'padding-bottom:6px'},el('label',{className:'f'},t_('codePh'),c),...(msg?[note()]:[]),btn(t_('openCode'),()=>join(c.value),g?'sec':''),btn(t_('scan'),()=>go('scan'),'sec','scan'),fileBtn(t_('openFile'),'.json,application/json',false,open_,'quiet')));
   const mk=btn(t_('make'),()=>{newGame();go('make')},'quiet'),my=btn(t_('myGames')+' ('+games.length+')',()=>go('games'),'quiet','games');for(const b of[mk,my])b.append(el('span',{className:'go'},icon('next')));
   put(el('div',{className:'card menu'},...(games.length?[my]:[]),mk));
-  put(el('div',{className:'langs'},...Object.keys(LANGS).map(l=>{const b=btn(LANGS[l],()=>{setLang(l);render()});b.lang=l;b.setAttribute('aria-pressed',l===lang);return b})));
+  put(el('div',{className:'langs'},...langBtns(l=>LANGS[l])));
  }
 }
 applyLang();render();
