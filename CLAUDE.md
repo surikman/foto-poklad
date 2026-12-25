@@ -10,7 +10,10 @@ Hra na hľadanie pokladu: organizátor odfotí miesta s nápovedami, pošle súb
 - Poradie pokladov je na každom telefóne náhodné (`S.order`), zamieša sa pri otvorení hry.
 - match.js: ORB + RANSAC, vracia počet zhodných bodov; PASS 15 = nájdené, NEAR 11 = blízko; `selfScore` pri tvorbe overí, či sa vec dá spoznať. Ladené na fotkách Middlebury stereo 2005/2006 (21 scén). sw.js: offline cache (pred každým nasadením spusti `scripts/bump-version.sh`; číslo vidno dole na úvode).
 - Otestované len v headless Chromium na syntetických obrázkoch, nie na telefóne.
+- Režim Rovnaká fotka (`kind:'same'` v hre, inak Poklad): hráč vidí fotku a čo najrýchlejšie odfotí to isté miesto. Stav: `S.t0`, `S.end`, `S.queue` (prvá je na rade, skip ju vráti náhodne neskôr), `S.shots`; obrazovka `race` (`raceScreen`). Hviezda = −10 s, po chybe 5 s zámok. Vonku GPS odmietne miesto ďalej ako 80 m.
+- match.js `compare` + `framing`: posun, priblíženie a natočenie záberu; SAME 28 = uznané. Ladené len na vygenerovaných miestnostiach, nie na skutočných fotkách. Obrazovka fotky ukazuje po skúške „Zhoda“ a „odchýlka“, podľa nich doladiť.
 ## Ďalšie kroky
 1. Hotovo: nasadené na https://surikman.github.io/foto-poklad/ (GitHub Pages, main, root).
 2. Vyskúšať na iPhone/Androide: foťák, poloha, zdieľanie súboru.
 3. Na reálnych fotkách z telefónu doladiť PASS a NEAR v match.js.
+4. Rovnaká fotka: skúška na telefónoch, potom spoločný štart a živé poradie (treba rozšíriť worker).

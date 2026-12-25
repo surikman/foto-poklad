@@ -66,6 +66,13 @@ small{display:flex;align-items:center;gap:5px;font-size:15px;line-height:1.4;col
 .scan i{position:absolute;inset:0;margin:auto;width:64%;aspect-ratio:1;border:3px solid #fff;border-radius:18px;box-shadow:0 0 0 999px #0006}
 .dock{position:sticky;bottom:0;margin-top:auto!important;padding:10px 0 max(4px,env(safe-area-inset-bottom));background:var(--bg)}
 .hl{display:flex;flex:none;margin-right:-8px}.hl button{width:44px;min-height:44px;padding:0;background:none;color:var(--mut);font-size:15px;font-weight:500}
+.bar{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.clock{font:600 34px/1.1 var(--serif);font-variant-numeric:tabular-nums lining-nums}
+.hot{--h:var(--mut);display:flex;justify-content:center}.hot p{margin:0;font-size:22px;color:var(--h)}.hot[data-k=noGps] p{font-size:16px}
+.hot[data-k=cold]{--h:var(--cold)}.hot[data-k=mild]{--h:var(--mild)}.hot[data-k=warm]{--h:var(--warm)}.hot[data-k=burning]{--h:var(--burning)}
+.btn.off{opacity:.5;pointer-events:none}.dock.two{display:flex;gap:10px}.dock.two>.btn{flex:2}.dock.two>button{flex:1}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pair figure{margin:0;min-width:0}.pair img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px;display:block}.pair figcaption{font-size:14px;color:var(--mut);margin-top:4px}
+.stars{color:var(--mild);letter-spacing:.08em;white-space:nowrap}
+.sum{display:grid;grid-template-columns:1fr auto;gap:6px 16px;margin:0}.sum dt{color:var(--mut)}.sum dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .ver{justify-content:center;margin-top:-14px!important}
 .langs{display:flex;justify-content:center;gap:4px;margin-top:auto!important;padding-top:12px}
@@ -79,7 +86,7 @@ small{display:flex;align-items:center;gap:5px;font-size:15px;line-height:1.4;col
 </style></head><body><main><header class="top"><div id="nav" hidden></div><h1>Foto poklad</h1><div id="hl" class="hl" hidden></div></header><div id="app"></div></main>
 <script src="i18n.js"></script><script src="match.js"></script><script src="qr.js"></script><script src="jsqr.js"></script><script src="share.js"></script>
 <script>
-const VERSION=15,app=document.getElementById('app');
+const VERSION=16,app=document.getElementById('app');
 // S = hraná hra a obrazovka; games = moje hry, každá má v databáze vlastný záznam
 let S={game:[],found:{},screen:'home',cur:null,gid:null},games=[],cvr=null,busy=false,msg='',last=null,good=false,pos=null,watch=null,fixes=[],weak=false,lvl=null;
 // IndexedDB: fotky sa do localStorage nemusia zmestiť
@@ -89,6 +96,7 @@ const save=async()=>{const g=G();try{const x=(await db).transaction('s','readwri
 let later;const saveSoon=()=>{clearTimeout(later);later=setTimeout(save,400)};
 const G=()=>games.find(g=>g.id===S.gid);
 const touch=()=>{const g=G();g.t=Date.now();if(g.pub)g.pub.dirty=true};
+const same=g=>g?.kind==='same';
 const freeName=()=>{let n=1;while(games.some(g=>g.name===t_('gameN',n)))n++;return t_('gameN',n)};
 function newGame(o={}){const g={id:crypto.randomUUID(),name:freeName(),mode:'in',draft:[],hint:'',pub:null,t:Date.now(),...o};games.push(g);S.gid=g.id;navigator.storage?.persist?.().catch(()=>{});return g}
 async function drop(g){games=games.filter(x=>x!==g);if(S.gid===g.id)S.gid=null;try{(await db).transaction('s','readwrite').objectStore('s').delete('g:'+g.id)}catch(e){}}
@@ -104,7 +112,7 @@ const order=()=>{if(S.order?.length!==S.game.length){const o=S.game.map((_,i)=>i
 const auto=()=>G().auto!==false;
 const trMsg=()=>['trLimit','trFail','trLater','needNet'].some(k=>msg===t_(k));
 // rozohraná hra sa prepíše len so súhlasom
-const leave=()=>{const n=Object.keys(S.found).length;return!n||n===S.game.length||confirm(t_('replace'))};
+const leave=()=>{if(same(S))return!S.t0||!!S.end||confirm(t_('replaceRace'));const n=Object.keys(S.found).length;return!n||n===S.game.length||confirm(t_('replace'))};
 const load=async()=>{try{const d=await db;await new Promise(ok=>{const x=d.transaction('s'),o=x.objectStore('s'),r=o.get('S'),a=o.getAll(IDBKeyRange.bound('g:','g:\uffff'));x.oncomplete=()=>{if(r.result)S=r.result;games=a.result;ok()};x.onerror=x.onabort=ok})}catch(e){}
  // staršia verzia mala jednu rozrobenú hru priamo v S
  if(S.draft){const{draft,hint,pub,mode}=S;delete S.draft;delete S.hint;delete S.pub;delete S.mode;if(draft.length||hint)newGame({draft,hint:hint||'',mode:mode||(draft.some(x=>x.gps)?'out':'in'),pub:pub?{code:pub,at:null}:null});await save()}};
@@ -139,7 +147,7 @@ const fix=p=>({lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accurac
 // poloha pokladu: najpresnejšie meranie do 8 sekúnd
 const where=()=>new Promise(ok=>{const g=navigator.geolocation;if(!g)return ok(null);let best=null;const end=()=>{g.clearWatch(w);clearTimeout(t);ok(best)};
  const t=setTimeout(end,8000),w=g.watchPosition(p=>{const f=fix(p);if(!best||f.acc<best.acc)best=f;if(f.acc<=8)setTimeout(end)},()=>setTimeout(end),{enableHighAccuracy:true,maximumAge:0})});
-function track(){if(watch==null&&navigator.geolocation)watch=navigator.geolocation.watchPosition(p=>{locate(fix(p),p.timestamp);if(S.screen==='one'&&!busy)warm()},()=>{},{enableHighAccuracy:true})}
+function track(){if(watch==null&&navigator.geolocation)watch=navigator.geolocation.watchPosition(p=>{locate(fix(p),p.timestamp);if((S.screen==='one'||S.screen==='race')&&!busy)warm()},()=>{},{enableHighAccuracy:true})}
 function untrack(){if(watch!=null)navigator.geolocation.clearWatch(watch);watch=null;fixes=[];pos=null;weak=false}
 // nepresné merania vynechá, z posledných piatich spraví priemer s váhou podľa presnosti
 function locate(f,time){if(f.acc>30){weak=!fixes.length;return}
@@ -149,31 +157,74 @@ function locate(f,time){if(f.acc>30){weak=!fixes.length;return}
 const STEPS=[10,25,50],HEAT=['burning','warm','mild','cold'];
 function heat(d){if(lvl==null){lvl=STEPS.findIndex(x=>d<x);if(lvl<0)lvl=3}while(lvl>0&&d<STEPS[lvl-1])lvl--;while(lvl<3&&d>STEPS[lvl]*1.3+2)lvl++;return HEAT[lvl]}
 function dist(a,b){const r=Math.PI/180,x=(b.lon-a.lon)*r*Math.cos((a.lat+b.lat)*r/2),y=(b.lat-a.lat)*r;return Math.hypot(x,y)*6371000}
-function warm(){const e=document.getElementById('warm');if(!e)return;const t=S.game[S.cur],k=S.gmode==='in'?last?.k||'start':t.gps&&pos?heat(dist(pos,t.gps)):t.gps&&weak?'gpsWeak':'noGps',x=plain(t_(k));if(e.textContent===x)return;e.textContent=x;e.parentNode.dataset.k=HEAT.includes(k)?k:'noGps'}
+function warm(){const e=document.getElementById('warm');if(!e)return;const t=S.game[S.cur];if(!t)return;const k=S.gmode==='in'?last?.k||'start':t.gps&&pos?heat(dist(pos,t.gps)):t.gps&&weak?'gpsWeak':'noGps',x=plain(t_(k));if(e.textContent===x)return;e.textContent=x;e.parentNode.dataset.k=HEAT.includes(k)?k:'noGps'}
 const mode=()=>G().mode;
 // koľko bodov má fotka url spoločných s už spracovanou fotkou b
 async function score(url,b){const a=await feats(url);try{return inliers(cvr,a,b)}finally{a.des.delete()}}
 async function detailed(f,use){const photo=await shrink(f),px=await pixels(photo),b=features(cvr,px);try{const self=selfScore(cvr,px,b);if(self<CLEAR){msg=t_('fewDetails');return}await use(photo,b,self)}finally{b.des.delete()}}
-const add=f=>detailed(f,async(photo,b,self)=>{const gps=mode()==='out'?await where():null;S.edit=G().draft.push({photo,hint:G().hint||'',gps})-1;G().hint='';touch();S.screen='item';scrollTo(0,0);if(self<EASY)msg=t_('hard');
+const add=f=>detailed(f,async(photo,b,self)=>{const gps=mode()==='out'?await where():null,sm=same(G());S.edit=G().draft.push({photo,hint:sm?'':G().hint||'',gps})-1;if(!sm)G().hint='';touch();S.screen='item';scrollTo(0,0);if(self<EASY)msg=t_(same(G())?'hardSame':'hard');if(same(G()))return;
  const x=G().draft[S.edit];if(!auto()||!x.hint.trim())return;await save();try{await translate(x)}catch(e){msg=t_(e?.text==='trLimit'?'trLimit':'trLater')}});
 const addAngle=f=>detailed(f,async(photo,b)=>{const x=G().draft[S.edit];let n=0;for(const u of[x.photo,...(x.more||[])])n=Math.max(n,await score(u,b));x.more=[...(x.more||[]),photo];touch();good=n>=PASS;msg=t_(good?'goodShot':'weakShot')});
 const addAround=f=>detailed(f,async photo=>{G().draft[S.edit].around=photo;touch()});
 async function attempt(f){const t=S.game[S.cur],photo=await shrink(f),b=await feats(photo);
  try{let n=0;for(const u of[t.photo,...(t.more||[])]){n=Math.max(n,await score(u,b));if(n>=PASS)break}
   if(n>=PASS)S.found[S.cur]=true;last={photo,k:n>=NEAR?'burning':t.around&&await score(t.around,b)>=NEAR?'warm':'cold'}}finally{b.des.delete()}}
-const payload=()=>({poklad:1,name:G().name,mode:mode(),items:mode()==='in'?G().draft.map(x=>({...x,gps:null})):G().draft});
+const payload=()=>({poklad:1,kind:kindOf(G()),name:G().name,mode:mode(),items:G().draft.map(({test,...x})=>mode()==='in'?{...x,gps:null}:x)});
 async function share(){const file=new File([JSON.stringify(payload())],`hra-poklad-${G().name.normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'').toLowerCase()||'x'}.json`,{type:'application/json'});
  if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}
  const a=el('a',{href:URL.createObjectURL(file),download:file.name});a.click()}
+// --- Rovnaká fotka: hráč vidí fotku a čo najrýchlejšie odfotí to isté miesto. S.queue = zostávajúce fotky, prvá je na rade
+const BONUS=1e4,LOCK=5000,FAR=80;
+const kindOf=x=>x?.kind==='same'?'same':'treasure';
+const playScreen=()=>same(S)?'race':'list';
+let lock=0;
+function resetRace(){S.t0=S.end=null;S.queue=[];S.shots={};lock=0}
+function startRace(){S.found={};S.order=null;resetRace();S.queue=order().slice();S.cur=S.queue[0];S.t0=Date.now();last=null;lvl=null;save();render();scrollTo(0,0)}
+// preskočená fotka sa vráti na náhodné miesto, ale nikdy nie hneď ako ďalšia
+function skip(){if(S.queue.length<2)return;const i=S.queue.shift();S.queue.splice(1+Math.floor(Math.random()*S.queue.length),0,i);S.cur=S.queue[0];last=null;lvl=null;msg='';save();render();scrollTo(0,0)}
+function endRace(){S.end=Date.now();S.cur=null;last=null;save();render();scrollTo(0,0)}
+// čas platí od odfotenia, spracovanie v pomalšom telefóne sa neráta
+async function shootSame(f){const at=Date.now(),t=S.game[S.cur],photo=await shrink(f),r=await sameShot(t.photo,photo);
+ const away=S.gmode==='out'&&t.gps&&pos&&dist(pos,t.gps)>FAR+t.gps.acc;
+ if(r.ok&&!away){S.found[S.cur]=true;S.shots[S.cur]={photo,stars:r.stars,at:at-S.t0};S.queue.shift();S.cur=S.queue[0]??null;last={ok:true,photo,stars:r.stars};lvl=null;if(!S.queue.length)S.end=at;scrollTo(0,0);return}
+ lock=Date.now()+LOCK;last={photo,tip:r.near&&!away?r.tip||'':null}}
+async function sameShot(orig,photo){const a=await feats(orig);try{const b=await feats(photo);try{const{n,h}=compare(cvr,a,b),g=h&&framing(h,a,b);
+ return{n,err:g?g.err:null,ok:n>=SAME&&g.fit,near:n>=CLOSE,stars:g?g.stars:0,tip:g?g.tip:null}}finally{b.des.delete()}}finally{a.des.delete()}}
+const testShot=async f=>{const x=G().draft[S.edit],r=await sameShot(x.photo,await shrink(f));x.test={n:r.n,err:r.err,ok:r.ok};good=r.ok;msg=t_(r.ok?'testOk':'testBad')};
+const clock=ms=>{const z=Math.max(0,Math.floor(ms/1000)),h=Math.floor(z/3600),p=n=>String(n).padStart(2,'0');return(h?h+':'+p(Math.floor(z/60)%60):Math.floor(z/60))+':'+p(z%60)};
+const starRow=n=>{const e=el('span',{className:'stars',textContent:'★'.repeat(n)+'☆'.repeat(3-n)});e.setAttribute('role','img');e.ariaLabel=t_('starsOf',n);return e};
+function tick(){const c=document.getElementById('clock');if(c&&S.t0)c.textContent=clock((S.end||Date.now())-S.t0);
+ const b=document.getElementById('shoot');if(b){const w=Math.ceil((lock-Date.now())/1000),off=w>0;b.classList.toggle('off',off);b.querySelector('input').disabled=off;const x=b.querySelector('span:not([hidden])'),v=off?t_('waitS',w):plain(t_('shootSame'));if(x.textContent!==v)x.textContent=v}}
+setInterval(tick,250);
+function raceScreen(put){
+ const m=S.game.length,n=Object.keys(S.found).length;
+ if(!S.t0){put(el('h2',{textContent:S.title||t_('kindSame')}),el('p',{textContent:t_('raceIntro',m)}),el('p',{textContent:t_('raceStars')}),el('p',{textContent:t_('raceTogether')}),el('div',{className:'dock'},btn(t_('startRace'),startRace,'','arrow')));return}
+ if(S.end){const stars=Object.values(S.shots).reduce((z,x)=>z+x.stars,0),time=S.end-S.t0,row=(k,v)=>[el('dt',{textContent:t_(k)}),el('dd',{textContent:v})];
+  put(el('div',{className:'win'},icon('cup'),el('h2',{textContent:t_(n===m?'raceDone':'raceEnded')}),el('p',{className:'clock',style:'margin:0',textContent:clock(time-stars*BONUS)}),el('small',{textContent:t_('finalTime')})));
+  put(el('dl',{className:'card sum'},...row('foundN',n+' / '+m),...row('rawTime',clock(time)),...row('starBonus',stars+' ★  −'+clock(stars*BONUS))));
+  if(n<m)put(el('p',{textContent:t_('fewerNote')}));
+  for(const i of order()){const x=S.shots[i],fig=(src,c)=>el('figure',{},el('img',{src,alt:c}),el('figcaption',{textContent:c}));
+   put(el('div',{className:'card stack'},el('div',{className:'row'},el('span',{className:'t',textContent:x?t_('foundAt',clock(x.at)):t_('notFound')}),...(x?[starRow(x.stars)]:[])),el('div',{className:'pair'},fig(S.game[i].photo,t_('original')),...(x?[fig(x.photo,t_('yours'))]:[]))))}
+  put(el('div',{className:'card menu'},btn(t_('again'),()=>{if(!confirm(t_('againAsk')))return;S.found={};resetRace();go('race')},'quiet','compass'),...(S.own?[]:[keepBtn()])));return}
+ const t=S.game[S.cur];
+ put(el('div',{className:'bar'},el('span',{className:'clock',id:'clock',textContent:clock(Date.now()-S.t0)}),el('span',{textContent:t_('foundOf',n,m)})));
+ if(last){const e=el('div',{className:'card row'},el('img',{className:'th s',src:last.photo,alt:''}),el('b',{className:'t',textContent:last.ok?t_('sameOk'):last.tip==null?t_('sameNo'):t_('sameNear')+' '+t_('tip_'+(last.tip||'none'))}),...(last.ok?[starRow(last.stars)]:[]));e.setAttribute('role','status');put(e)}
+ if(msg)put(note());
+ put(el('img',{className:'print',src:t.photo,alt:t_('original')}));
+ if(S.gmode!=='in'){track();const w=el('p',{className:'serif',id:'warm'});w.setAttribute('aria-live','polite');put(el('div',{className:'hot'},w));warm()}
+ const b=fileBtn(t_('shootSame'),'image/*',true,shootSame);b.id='shoot';
+ put(btn(t_('giveUp'),()=>{if(confirm(t_('giveUpAsk')))endRace()},'quiet','x'),el('div',{className:'dock two'},b,...(S.queue.length>1?[btn(t_('skip'),skip,'sec','next')]:[])));
+ tick()}
+const keepBtn=()=>btn(t_('keep'),()=>{if(!same(S)&&!confirm(t_('keepAsk')))return;newGame({draft:structuredClone(S.game),kind:kindOf(S),mode:S.gmode==='in'?'in':'out',...(S.title?{name:S.title}:{})});go('make')},'quiet','games');
 const title=d=>typeof d.name==='string'?d.name.slice(0,60):'';
 function check(d){if(d.poklad!==1||!d.items?.length||!d.items.every(x=>[x.photo,...(x.more||[]),...(x.around?[x.around]:[])].every(p=>typeof p==='string'&&p.startsWith('data:image/'))&&[x.hint||'',x.src||'',...Object.values(x.tr||{})].every(s=>typeof s==='string')))throw 0;d.items.forEach(x=>{x.hint=x.hint||''})}
-function setGame(d,code){check(d);S.title=title(d);S.own=false;S.order=null;S.game=d.items;S.gmode=d.mode==='in'?'in':'out';S.found={};S.code=code;S.cur=null;last=null;S.screen='list'}
+function setGame(d,code){check(d);S.title=title(d);S.own=false;S.order=null;S.game=d.items;S.gmode=d.mode==='in'?'in':'out';S.kind=kindOf(d);S.found={};resetRace();S.code=code;S.cur=null;last=null;S.screen=playScreen()}
 async function open_(f){const d=JSON.parse(await f.text());check(d);if(leave())setGame(d,null)}
-async function import_(f){const d=JSON.parse(await f.text());check(d);newGame({draft:d.items,mode:d.mode==='in'?'in':'out',...(title(d)?{name:title(d)}:{})});S.screen='make'}
+async function import_(f){const d=JSON.parse(await f.text());check(d);newGame({draft:d.items,kind:kindOf(d),mode:d.mode==='in'?'in':'out',...(title(d)?{name:title(d)}:{})});S.screen='make'}
 async function publish(){const g=G();g.pub={code:await upload(payload(),g.pub?.code),at:Date.now()}}
 const doPublish=()=>run(publish).then(()=>document.querySelector('canvas')?.scrollIntoView({block:'center'}));
 async function sendLink(){const url=gameLink(G().pub.code);if(navigator.share){try{await navigator.share({title:t_('title'),url});return}catch(e){if(e.name==='AbortError')return}}try{await navigator.clipboard.writeText(url);msg=t_('copied');good=true}catch(e){msg=url}render()}
-function join(text){const c=cleanCode(text);if(!c){good=false;msg=t_('badCode');render();return}const same=c===S.code&&S.game.length;if(same&&Object.keys(S.found).length)return go('list');if(!leave())return;run(async()=>{let d;try{d=await download(c)}catch(e){if(same&&e.text==='needNet'){S.screen='list';return}throw e}setGame(d,c)})}
+function join(text){const c=cleanCode(text);if(!c){good=false;msg=t_('badCode');render();return}const again=c===S.code&&S.game.length;if(again&&(S.t0||Object.keys(S.found).length))return go(playScreen());if(!leave())return;run(async()=>{let d;try{d=await download(c)}catch(e){if(again&&e.text==='needNet'){S.screen=playScreen();return}throw e}setGame(d,c)})}
 // skener: obraz z kamery sa číta len v telefóne
 let cam=null;
 function stopScan(){if(!cam)return;clearTimeout(cam.t);cam.stream?.getTracks().forEach(t=>t.stop());cam=null}
@@ -194,7 +245,7 @@ addEventListener('hashchange',fromLink);
 // prepínač jazyka: na úvode celé názvy, na ostatných obrazovkách skratky v hlavičke
 const langBtns=name=>Object.keys(LANGS).map(l=>{const b=btn(name(l),()=>{const y=scrollY;setLang(l);msg='';render();scrollTo(0,y)});b.lang=l;b.ariaLabel=LANGS[l];b.setAttribute('aria-pressed',l===lang);return b});
 // história prehliadača kopíruje cestu od úvodu, takže swipe späť robí to isté ako tlačidlo späť
-const UP={list:'home',one:'list',scan:'home',games:'home',make:'games',item:'make'};
+const UP={list:'home',race:'home',one:'list',scan:'home',games:'home',make:'games',item:'make'};
 const path=s=>UP[s]?[...path(UP[s]),s]:[s];
 let moving=false;
 function sync(){
@@ -211,15 +262,15 @@ addEventListener('popstate',e=>{
 history.scrollRestoration='manual';
 function render(){
  if(S.screen==='one'&&!S.game[S.cur])S.screen='list';
- if(S.screen==='list'&&!S.game.length)S.screen='home';
+ if((S.screen==='list'||S.screen==='race')&&!S.game.length)S.screen='home';
  setTimeout(sync);setTimeout(()=>refresh());
- app.replaceChildren();const put=(...n)=>app.append(...n),sub=cvr&&!busy&&{scan:['back','home'],make:['myGames','games'],games:['home','home'],list:['home','home'],one:['others','list'],item:['back','make']}[S.screen];
+ app.replaceChildren();const put=(...n)=>app.append(...n),sub=cvr&&!busy&&{scan:['back','home'],make:['myGames','games'],games:['home','home'],list:['home','home'],race:['home','home'],one:['others','list'],item:['back','make']}[S.screen];
  const nav=document.getElementById('nav'),h1=document.querySelector('h1');h1.replaceChildren(icon('compass'),t_('title'));
  h1.parentNode.className=sub||busy?'':'top';
  const hl=document.getElementById('hl'),sw=sub&&S.screen!=='scan';hl.hidden=!sw;h1.className=sw?'sr':'';hl.replaceChildren(...(sw?langBtns(l=>l.toUpperCase()):[]));nav.hidden=!sub;nav.replaceChildren(...(sub?[btn(t_(sub[0]),()=>go(sub[1]),'nav','back')]:[]));
  if(!cvr){put(wait(msg||t_('loading'),!msg));return}
  if(busy){put(wait(t_('busy'),true));return}
- if(S.screen!=='one'||S.gmode==='in')untrack();
+ if((S.screen!=='one'&&!(S.screen==='race'&&S.t0&&!S.end))||S.gmode==='in')untrack();
  if(S.screen!=='scan')stopScan();
  if((S.screen==='make'||S.screen==='item')&&!G())S.screen='home';
  if(S.screen==='item'&&!G().draft[S.edit])S.screen='make';
@@ -229,16 +280,17 @@ function render(){
   if(g.pub){const old=expired(g),re=g.draft.length&&(old||g.pub.dirty);put(el('div',{className:'card stack'},el('p',{className:'key',textContent:showCode(g.pub.code)}),qrCanvas(gameLink(g.pub.code)),
    ...(re?[el('p',{className:'note',textContent:t_(old?'expiredNote':'changedNote')}),btn(t_('republish'),doPublish)]:[]),...(old?[]:[btn(t_('sendLink'),sendLink,re?'sec':'')]),
    ...(ends(g)&&!old?[el('small',{textContent:t_('validTo',day(ends(g)))})]:[]),el('small',{textContent:t_('expires')})))}
-  const md=mode();put(el('div',{className:'stack',style:'gap:8px'},el('b',{textContent:t_('modeQ'),style:'font-size:15px'}),el('div',{className:'seg'},...['in','out'].map(k=>{const b=btn(t_(k==='in'?'modeIn':'modeOut'),()=>{if(k===md)return;G().mode=k;touch();msg='';save();render()});b.setAttribute('aria-pressed',k===md);return b})),el('small',{textContent:t_(md==='in'?'modeInNote':'modeOutNote')})));
-  put(el('h2',{className:'m',textContent:t_('makeIntro',G().draft.length+1)}),el('div',{className:'stack'},el('label',{className:'f'},t_('hintPh'),h),el('label',{className:'chk'},el('input',{type:'checkbox',checked:auto(),onchange:e=>{g.auto=e.target.checked;save()}}),el('span',{},t_('autoTr'),el('small',{textContent:t_('trNote')}))),...(msg?[note()]:[]),fileBtn(t_('shootTreasure'),'image/*',true,add,G().draft.length?'sec':'')));
+  const md=mode(),sm=same(g);put(el('div',{className:'stack',style:'gap:8px'},el('b',{textContent:t_('kindQ'),style:'font-size:15px'}),el('div',{className:'seg'},...['treasure','same'].map(k=>{const b=btn(t_(k==='same'?'kindSame':'kindTreasure'),()=>{if(k===kindOf(g))return;g.kind=k;touch();msg='';save();render()});b.setAttribute('aria-pressed',k===kindOf(g));return b})),el('small',{textContent:t_(sm?'kindSameNote':'kindTreasureNote')})));
+  put(el('div',{className:'stack',style:'gap:8px'},el('b',{textContent:t_('modeQ'),style:'font-size:15px'}),el('div',{className:'seg'},...['in','out'].map(k=>{const b=btn(t_(k==='in'?'modeIn':'modeOut'),()=>{if(k===md)return;G().mode=k;touch();msg='';save();render()});b.setAttribute('aria-pressed',k===md);return b})),el('small',{textContent:t_(sm?(md==='in'?'sameInNote':'sameOutNote'):md==='in'?'modeInNote':'modeOutNote')})));
+  put(el('h2',{className:'m',textContent:t_(sm?'makeSame':'makeIntro',G().draft.length+1)}),el('div',{className:'stack'},...(sm?[el('p',{textContent:t_('makeSameHow')})]:[el('label',{className:'f'},t_('hintPh'),h),el('label',{className:'chk'},el('input',{type:'checkbox',checked:auto(),onchange:e=>{g.auto=e.target.checked;save()}}),el('span',{},t_('autoTr'),el('small',{textContent:t_('trNote')})))]),...(msg?[note()]:[]),fileBtn(t_(sm?'shootPlace':'shootTreasure'),'image/*',true,add,G().draft.length?'sec':'')));
   if(G().draft.length)put(el('div',{className:'card list'},...G().draft.map((x,i)=>el('div',{className:'row'},el('button',{type:'button',className:'open',onclick:()=>{S.edit=i;go('item')}},el('img',{className:'th',src:x.photo,alt:''}),
-   el('span',{className:'t',style:'flex:1;min-width:0;overflow-wrap:anywhere'},el('span',{textContent:x.hint||t_('noHintItem')}),el('small',{textContent:t_('shots',1+(x.more?.length||0))}),md==='in'?el('small',{textContent:t_(x.around?'aroundOk':'aroundNo')}):el('small',{},...label(t_(x.gps?'gpsSaved':'gpsNone')))),el('span',{className:'go'},icon('next'))),
-   el('button',{type:'button',className:'del',title:t_('del'),ariaLabel:t_('del')+': '+(x.hint||t_('treasure',i+1)),onclick:()=>{if(!confirm(t_('delAsk')))return;G().draft.splice(i,1);touch();save();render()}},icon('trash'))))));
-  const need=G().draft.filter(x=>!translated(x));if(need.length)put(el('div',{className:'card stack'},el('p',{textContent:t_('trMissing',need.length)}),btn(t_('trAll'),()=>run(async()=>{for(const x of need)await translate(x)}),'sec','globe'),el('small',{textContent:t_('trNote')})));
+   el('span',{className:'t',style:'flex:1;min-width:0;overflow-wrap:anywhere'},el('span',{textContent:sm?t_('photoN',i+1):x.hint||t_('noHintItem')}),el('small',{textContent:sm?t_(!x.test?'testNone':x.test.ok?'testYes':'testNo'):t_('shots',1+(x.more?.length||0))}),sm&&md==='in'?'':md==='in'?el('small',{textContent:t_(x.around?'aroundOk':'aroundNo')}):el('small',{},...label(t_(x.gps?'gpsSaved':'gpsNone')))),el('span',{className:'go'},icon('next'))),
+   el('button',{type:'button',className:'del',title:t_('del'),ariaLabel:t_('del')+': '+(sm?t_('photoN',i+1):x.hint||t_('treasure',i+1)),onclick:()=>{if(!confirm(t_(sm?'delAskSame':'delAsk')))return;G().draft.splice(i,1);touch();save();render()}},icon('trash'))))));
+  const need=sm?[]:G().draft.filter(x=>!translated(x));if(need.length)put(el('div',{className:'card stack'},el('p',{textContent:t_('trMissing',need.length)}),btn(t_('trAll'),()=>run(async()=>{for(const x of need)await translate(x)}),'sec','globe'),el('small',{textContent:t_('trNote')})));
   if(!g.pub&&G().draft.length)put(btn(t_('publish'),doPublish));
-  put(el('div',{className:'card menu'},...(G().draft.length?[btn(t_('playHere'),()=>{if(!leave())return;S.game=G().draft.slice();S.gmode=mode();S.title=g.name;S.own=true;S.order=null;S.found={};S.code=null;S.cur=null;go('list')},'quiet','phone'),
+  put(el('div',{className:'card menu'},...(G().draft.length?[btn(t_('playHere'),()=>{if(!leave())return;S.game=G().draft.slice();S.gmode=mode();S.title=g.name;S.own=true;S.order=null;S.kind=kindOf(g);S.found={};resetRace();S.code=null;S.cur=null;go(playScreen())},'quiet','phone'),
    ...(g.pub&&!g.pub.dirty&&!expired(g)?[btn(t_('republish'),doPublish,'quiet')]:[]),btn(t_('share'),share,'quiet'),
-   btn(t_('copy'),()=>{newGame({name:(g.name+' 2').slice(0,60),mode:g.mode,auto:g.auto,draft:structuredClone(g.draft)});go('make')},'quiet','copy')]:[]),
+   btn(t_('copy'),()=>{newGame({name:(g.name+' 2').slice(0,60),mode:g.mode,kind:g.kind,auto:g.auto,draft:structuredClone(g.draft)});go('make')},'quiet','copy')]:[]),
    btn(t_('delGame'),()=>{if(g.draft.length&&!confirm(t_('delGameAsk',g.name)))return;drop(g);go(games.length?'games':'home')},'quiet danger','trash')));
  }else if(S.screen==='scan'){
   if(!cam)startScan();const p=el('p',{id:'scanmsg',textContent:t_('scanHint')});p.setAttribute('role','status');
@@ -248,9 +300,17 @@ function render(){
   games.sort((a,b)=>b.t-a.t);
   if(games.length)put(el('div',{className:'card list'},...games.map(g=>el('button',{type:'button',className:'row',onclick:()=>{S.gid=g.id;go('make')}},
    g.draft[0]?el('img',{className:'th',src:g.draft[0].photo,alt:''}):el('span',{className:'num'},icon('pen')),
-   el('span',{className:'t'},el('span',{textContent:g.name||t_('noName')}),el('small',{textContent:t_('count',g.draft.length)+' · '+t_(g.mode==='in'?'modeIn':'modeOut')}),
+   el('span',{className:'t'},el('span',{textContent:g.name||t_('noName')}),el('small',{textContent:t_(same(g)?'countSame':'count',g.draft.length)+' · '+t_(g.mode==='in'?'modeIn':'modeOut')}),
     ...(g.pub?[el('small',{textContent:expired(g)?t_('expiredShort'):g.pub.dirty?t_('changedShort'):ends(g)?t_('validTo',day(ends(g))):showCode(g.pub.code)})]:[])),el('span',{className:'go'},icon('next'))))));
   put(btn(t_('make'),()=>{newGame();go('make')}),el('div',{className:'card menu'},fileBtn(t_('importFile'),'.json,application/json',false,import_,'quiet')),el('small',{textContent:t_('backup')}));
+ }else if(S.screen==='race'){raceScreen(put);
+ }else if(S.screen==='item'&&same(G())){
+  const x=G().draft[S.edit];
+  put(el('h2',{textContent:t_('photoN',S.edit+1)}),el('img',{className:'print',src:x.photo,alt:''}));
+  if(msg)put(note());
+  put(el('p',{id:'shots',textContent:t_('testIntro')}));
+  if(x.test)put(el('small',{textContent:t_('testData',x.test.n,x.test.err==null?'–':Math.round(x.test.err*100)+' %')}));
+  put(fileBtn(t_('testShoot'),'image/*',true,testShot,x.test?.ok?'sec':''),btn(t_('done'),()=>go('make'),x.test?.ok?'':'sec','check'));
  }else if(S.screen==='item'){
   const x=G().draft[S.edit],more=x.more||[],inn=mode()==='in',next=!more.length?'angle':inn&&!x.around?'around':'done';
   const shot=(src,name,del)=>el('div',{className:'row'},el('img',{className:'th',src,alt:''}),el('div',{className:'t',textContent:name}),...(del?[el('button',{type:'button',className:'del',title:t_('del'),ariaLabel:t_('del')+': '+name,onclick:()=>{del();touch();msg='';save();render()}},icon('trash'))]:[]));
@@ -272,7 +332,7 @@ function render(){
   put(el('div',{className:'card list'},...order().map((i,pos)=>{const x=S.game[i],ok=S.found[i];return el('button',{type:'button',className:'row',onclick:()=>{S.cur=i;go('one')}},
    el('span',{className:'num'+(ok?' ok':'')},ok?icon('check'):String(pos+1)),el('span',{className:'t'},el('span',{textContent:hintOf(x)||t_('treasure',pos+1)}),...(ok?[el('small',{textContent:plain(t_('found'))})]:[])),
    ok?el('img',{className:'th s',src:x.photo,alt:''}):el('span',{className:'go'},icon('next')))})));
-  if(!S.own)put(el('div',{className:'card menu'},btn(t_('keep'),()=>{if(!confirm(t_('keepAsk')))return;newGame({draft:structuredClone(S.game),mode:S.gmode==='in'?'in':'out',...(S.title?{name:S.title}:{})});go('make')},'quiet','games')));
+  if(!S.own)put(el('div',{className:'card menu'},keepBtn()));
  }else if(S.screen==='one'){
   if(S.gmode!=='in')track();const t=S.game[S.cur];
   if(S.found[S.cur])put(el('h2',{className:'ok-t',style:'font-size:30px'},el('span',{className:'num ok'},icon('check')),plain(t_('found'))),el('img',{className:'print',src:t.photo,alt:''}),el('p',{textContent:hintOf(t)||t_('noHint')}),el('div',{className:'dock'},btn(t_('others'),()=>go('list'))));
@@ -283,7 +343,7 @@ function render(){
   warm();
  }else{
   const g=S.game.length,n=Object.keys(S.found).length,c=el('input',{type:'text',className:'code',placeholder:'ABCD-EFGH-JKLM',autocapitalize:'characters',autocomplete:'off',spellcheck:false});
-  if(g)put(el('div',{className:'card stack'},el('p',{className:'serif',style:'font-size:21px',textContent:t_('score',n,g)}),trail(n,g),btn(t_('search'),()=>go('list'))));
+  if(g)put(el('div',{className:'card stack'},el('p',{className:'serif',style:'font-size:21px',textContent:t_(same(S)?'foundOf':'score',n,g)}),trail(n,g),btn(t_(same(S)?(S.end?'showResult':S.t0?'resumeRace':'openRace'):'search'),()=>go(playScreen()),'',same(S)?'arrow':'')));
   put(el('div',{className:'card stack',style:'padding-bottom:6px'},el('label',{className:'f'},t_('codePh'),c),...(msg?[note()]:[]),btn(t_('openCode'),()=>join(c.value),g?'sec':''),btn(t_('scan'),()=>go('scan'),'sec','scan'),fileBtn(t_('openFile'),'.json,application/json',false,open_,'quiet')));
   const mk=btn(t_('make'),()=>{newGame();go('make')},'quiet'),my=btn(t_('myGames')+' ('+games.length+')',()=>go('games'),'quiet','games');for(const b of[mk,my])b.append(el('span',{className:'go'},icon('next')));
   put(el('div',{className:'card menu'},...(games.length?[my]:[]),mk));
