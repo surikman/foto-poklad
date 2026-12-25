@@ -185,11 +185,30 @@ async function startScan(){
    if(q?.data){const code=cleanCode(q.data);if(code){go('home');join(code);return}const p=document.getElementById('scanmsg');if(p&&p.textContent!==t_('scanOther'))p.textContent=t_('scanOther')}}
   me.t=setTimeout(tick,120)};tick()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&cam?.stream)go('home')});
-function fromLink(){const h=location.hash.slice(1);if(!h||!cvr)return;history.replaceState(null,'',location.pathname);S.screen='home';join(h)}
+function fromLink(){const h=location.hash.slice(1);if(!h||!cvr)return;history.replaceState({d:0,s:'home'},'',location.pathname);S.screen='home';join(h)}
 addEventListener('hashchange',fromLink);
 // prepínač jazyka: na úvode celé názvy, na ostatných obrazovkách skratky v hlavičke
 const langBtns=name=>Object.keys(LANGS).map(l=>{const b=btn(name(l),()=>{const y=scrollY;setLang(l);msg='';render();scrollTo(0,y)});b.lang=l;b.ariaLabel=LANGS[l];b.setAttribute('aria-pressed',l===lang);return b});
+// história prehliadača kopíruje cestu od úvodu, takže swipe späť robí to isté ako tlačidlo späť
+const UP={list:'home',one:'list',scan:'home',games:'home',make:'games',item:'make'};
+const path=s=>UP[s]?[...path(UP[s]),s]:[s];
+let moving=false;
+function sync(){
+ if(moving||busy||!cvr)return;
+ const p=path(S.screen),want=p.length-1,d=history.state?.d||0;
+ if(d>want){moving=true;history.go(want-d);return}
+ history.replaceState({d,s:p[d]},'');
+ for(let i=d+1;i<=want;i++)history.pushState({d:i,s:p[i]},'')}
+addEventListener('popstate',e=>{
+ if(location.hash)return; // otvorený odkaz na hru, rieši fromLink
+ if(moving){moving=false;sync();return}
+ if(busy||!cvr){sync();return}
+ go(e.state?.s||'home')});
+history.scrollRestoration='manual';
 function render(){
+ if(S.screen==='one'&&!S.game[S.cur])S.screen='list';
+ if(S.screen==='list'&&!S.game.length)S.screen='home';
+ setTimeout(sync);
  app.replaceChildren();const put=(...n)=>app.append(...n),sub=cvr&&!busy&&{scan:['back','home'],make:['myGames','games'],games:['home','home'],list:['home','home'],one:['others','list'],item:['back','make']}[S.screen];
  const nav=document.getElementById('nav'),h1=document.querySelector('h1');h1.replaceChildren(icon('compass'),t_('title'));
  h1.parentNode.className=sub||busy?'':'top';
