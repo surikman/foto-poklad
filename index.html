@@ -15,9 +15,10 @@ input[type=text]{box-sizing:border-box;width:100%;font-size:17px;padding:12px;bo
 input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 img{max-width:100%;border-radius:10px;display:block;margin:8px auto}
 .big{font-size:28px;font-weight:700;text-align:center}
+.langs{display:flex;gap:8px}.langs button{font-size:15px;padding:10px 4px}
 small{display:block;opacity:.7}
 </style></head><body><main><h1>🗺️ Foto poklad</h1><div id="app"></div></main>
-<script src="match.js"></script>
+<script src="i18n.js"></script><script src="match.js"></script>
 <script>
 const LIMIT=90,app=document.getElementById('app');
 let S={game:[],draft:[],found:{},screen:'home',cur:null},cvr=null,busy=false,msg='',last=null,pos=null,watch=null;
@@ -28,7 +29,7 @@ const load=async()=>{try{const d=await db;await new Promise(ok=>{const r=d.trans
 function el(t,p={},...k){const e=document.createElement(t);Object.assign(e,p);e.append(...k);return e}
 const btn=(t,f,c='')=>el('button',{textContent:t,onclick:f,className:c});
 function go(s){S.screen=s;msg='';last=null;save();render()}
-function fileBtn(text,accept,camera,cb,c=''){const i=el('input',{type:'file',accept});if(camera)i.setAttribute('capture','environment');i.onchange=async()=>{const f=i.files[0];if(!f||busy)return;busy=true;msg='';render();try{await cb(f)}catch(e){msg='Nepodarilo sa, skús znova.'}busy=false;save();render()};return el('label',{className:'btn '+c},text,i)}
+function fileBtn(text,accept,camera,cb,c=''){const i=el('input',{type:'file',accept});if(camera)i.setAttribute('capture','environment');i.onchange=async()=>{const f=i.files[0];if(!f||busy)return;busy=true;msg='';render();try{await cb(f)}catch(e){msg=t_('retry')}busy=false;save();render()};return el('label',{className:'btn '+c},text,i)}
 const image=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src});
 function draw(im){const k=Math.min(1,640/Math.max(im.width,im.height)),c=el('canvas',{width:Math.round(im.width*k),height:Math.round(im.height*k)});c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c}
 async function shrink(f){const u=URL.createObjectURL(f);try{return draw(await image(u)).toDataURL('image/jpeg',.8)}finally{URL.revokeObjectURL(u)}}
@@ -36,8 +37,8 @@ async function feats(url){const c=draw(await image(url));return features(cvr,c.g
 const where=()=>new Promise(ok=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy}),()=>ok(null),{enableHighAccuracy:true,timeout:8000}):ok(null));
 function track(){if(watch==null&&navigator.geolocation)watch=navigator.geolocation.watchPosition(p=>{pos={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy};if(S.screen==='one'&&!busy)warm()},()=>{},{enableHighAccuracy:true})}
 function dist(a,b){const r=Math.PI/180,x=(b.lon-a.lon)*r*Math.cos((a.lat+b.lat)*r/2),y=(b.lat-a.lat)*r;return Math.hypot(x,y)*6371000}
-function warm(){const e=document.getElementById('warm');if(!e)return;const t=S.game[S.cur];if(!t.gps||!pos){e.textContent='📡 Poloha nie je k dispozícii';return}const d=dist(pos,t.gps);e.textContent=(d<5?'🔥 Horí!':d<10?'♨️ Teplo':d<20?'😐 Vlažno':'🥶 Zima')}
-async function add(f){const photo=await shrink(f),ft=await feats(photo),n=ft.pts.length;ft.des.delete();if(n<150){msg='Na fotke je málo detailov, telefón by ju nespoznal. Odfoť to zblízka aj s okolím.';return}S.draft.push({photo,hint:S.hint||'',gps:await where()});S.hint=''}
+function warm(){const e=document.getElementById('warm');if(!e)return;const t=S.game[S.cur];if(!t.gps||!pos){e.textContent=t_('noGps');return}const d=dist(pos,t.gps);e.textContent=(t_(d<5?'burning':d<10?'warm':d<20?'mild':'cold'))}
+async function add(f){const photo=await shrink(f),ft=await feats(photo),n=ft.pts.length;ft.des.delete();if(n<150){msg=t_('fewDetails');return}S.draft.push({photo,hint:S.hint||'',gps:await where()});S.hint=''}
 async function attempt(f){const photo=await shrink(f),a=await feats(S.game[S.cur].photo),b=await feats(photo),p=percent(inliers(cvr,a,b));a.des.delete();b.des.delete();last={photo,p};if(p>=LIMIT)S.found[S.cur]=true}
 async function share(){const file=new File([JSON.stringify({poklad:1,items:S.draft})],'hra-poklad.json',{type:'application/json'});
  if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}
@@ -45,39 +46,40 @@ async function share(){const file=new File([JSON.stringify({poklad:1,items:S.dra
 async function open_(f){const d=JSON.parse(await f.text());if(d.poklad!==1||!d.items?.length||!d.items.every(x=>typeof x.photo==='string'&&x.photo.startsWith('data:image/')))throw 0;S.game=d.items;S.found={};S.screen='list'}
 function render(){
  app.replaceChildren();const put=(...n)=>app.append(...n);
- if(!cvr){put(el('p',{textContent:msg||'Pripravujem porovnávanie fotiek… (prvýkrát to chvíľu trvá)'}));return}
- if(busy){put(el('p',{className:'big',textContent:'Pracujem…'}));return}
+ if(!cvr){put(el('p',{textContent:msg||t_('loading')}));return}
+ if(busy){put(el('p',{className:'big',textContent:t_('busy')}));return}
  if(S.screen==='make'){
-  const h=el('input',{type:'text',placeholder:'Nápoveda k pokladu',value:S.hint||'',oninput:()=>{S.hint=h.value;save()}});
-  put(el('p',{textContent:`Poklad č. ${S.draft.length+1}: napíš nápovedu a odfoť ho.`}),h,fileBtn('📷 Odfotiť poklad','image/*',true,add));
+  const h=el('input',{type:'text',placeholder:t_('hintPh'),value:S.hint||'',oninput:()=>{S.hint=h.value;save()}});
+  put(el('p',{textContent:t_('makeIntro',S.draft.length+1)}),h,fileBtn(t_('shootTreasure'),'image/*',true,add));
   if(msg)put(el('p',{textContent:msg}));
-  S.draft.forEach((x,i)=>put(el('div',{className:'card'},el('img',{src:x.photo,alt:''}),el('b',{textContent:x.hint||'(bez nápovedy)'}),el('small',{textContent:x.gps?'📍 poloha uložená':'bez polohy'}),btn('Zmazať',()=>{S.draft.splice(i,1);save();render()},'sec'))));
-  if(S.draft.length)put(btn('📤 Poslať hru ostatným',share),btn('Hrať na tomto telefóne',()=>{S.game=S.draft.slice();S.found={};go('list')},'sec'));
-  put(btn('Späť',()=>go('home'),'sec'));
+  S.draft.forEach((x,i)=>put(el('div',{className:'card'},el('img',{src:x.photo,alt:''}),el('b',{textContent:x.hint||t_('noHintItem')}),el('small',{textContent:x.gps?t_('gpsSaved'):t_('gpsNone')}),btn(t_('del'),()=>{S.draft.splice(i,1);save();render()},'sec'))));
+  if(S.draft.length)put(btn(t_('share'),share),btn(t_('playHere'),()=>{S.game=S.draft.slice();S.found={};go('list')},'sec'));
+  put(btn(t_('back'),()=>go('home'),'sec'));
  }else if(S.screen==='list'){
   const n=Object.keys(S.found).length;
-  put(el('p',{className:'big',textContent:n===S.game.length?`🏆 Máš všetky! ${n} bodov`:`Body: ${n} z ${S.game.length}`}),el('p',{textContent:'Vyber si, ktorú nápovedu začneš:'}));
-  S.game.forEach((x,i)=>put(btn((S.found[i]?'✅ ':'❓ ')+(x.hint||'Poklad '+(i+1)),()=>{S.cur=i;go('one')},'sec')));
-  put(btn('Domov',()=>go('home'),'sec'));
+  put(el('p',{className:'big',textContent:n===S.game.length?t_('allFound',n):t_('score',n,S.game.length)}),el('p',{textContent:t_('pick')}));
+  S.game.forEach((x,i)=>put(btn((S.found[i]?'✅ ':'❓ ')+(x.hint||t_('treasure',i+1)),()=>{S.cur=i;go('one')},'sec')));
+  put(btn(t_('home'),()=>go('home'),'sec'));
  }else if(S.screen==='one'){
   track();const t=S.game[S.cur];
-  put(el('div',{className:'card',textContent:'💡 '+(t.hint||'Bez nápovedy')}));
-  if(S.found[S.cur])put(el('p',{className:'big',textContent:'✅ Nájdený!'}),el('img',{src:t.photo,alt:''}));
+  put(el('div',{className:'card',textContent:'💡 '+(t.hint||t_('noHint'))}));
+  if(S.found[S.cur])put(el('p',{className:'big',textContent:t_('found')}),el('img',{src:t.photo,alt:''}));
   else{put(el('p',{className:'big',id:'warm'}));
-   if(last)put(el('img',{src:last.photo,alt:''}),el('p',{className:'big',textContent:`Zhoda ${last.p} % (treba ${LIMIT} %)`}));
+   if(last)put(el('img',{src:last.photo,alt:''}),el('p',{className:'big',textContent:t_('match',last.p,LIMIT)}));
    if(msg)put(el('p',{textContent:msg}));
-   put(fileBtn('📷 Odfotiť nález','image/*',true,attempt));}
-  put(btn('⬅️ Ostatné poklady',()=>go('list'),'sec'));warm();
+   put(fileBtn(t_('shootFind'),'image/*',true,attempt));}
+  put(btn(t_('others'),()=>go('list'),'sec'));warm();
  }else{
+  put(el('div',{className:'langs'},...Object.keys(LANGS).map(l=>btn(LANGS[l],()=>{setLang(l);render()},l===lang?'':'sec'))));
   if(msg)put(el('p',{textContent:msg}));
-  if(S.game.length)put(btn('🔍 Hľadať poklady',()=>go('list')));
-  put(fileBtn('📥 Nahrať hru zo súboru','.json,application/json',false,open_),btn('🙈 Vytvoriť hru',()=>go('make'),'sec'));
-  if(S.draft.length)put(btn('Vymazať moju rozrobenú hru',()=>{S.draft=[];save();render()},'sec'));
+  if(S.game.length)put(btn(t_('search'),()=>go('list')));
+  put(fileBtn(t_('openFile'),'.json,application/json',false,open_),btn(t_('make'),()=>go('make'),'sec'));
+  if(S.draft.length)put(btn(t_('clearDraft'),()=>{S.draft=[];save();render()},'sec'));
  }
 }
-render();
+applyLang();render();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
-const sc=el('script',{src:'opencv.js',onerror:()=>{msg='Nepodarilo sa načítať appku. Otvor ju raz s internetom.';render()}});
+const sc=el('script',{src:'opencv.js',onerror:()=>{msg=t_('loadFail');render()}});
 sc.onload=async()=>{await load();let c=window.cv;if(c instanceof Promise)c=await c;else if(!c.Mat)await new Promise(ok=>c.onRuntimeInitialized=ok);
  // cv býva "thenable", preto ho nevraciame cez await
  delete c.then;cvr=c;render()};
