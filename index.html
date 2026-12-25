@@ -67,6 +67,7 @@ small{display:flex;align-items:center;gap:5px;font-size:15px;line-height:1.4;col
 .dock{position:sticky;bottom:0;margin-top:auto!important;padding:10px 0 max(4px,env(safe-area-inset-bottom));background:var(--bg)}
 .hl{display:flex;flex:none;margin-right:-8px}.hl button{width:44px;min-height:44px;padding:0;background:none;color:var(--mut);font-size:15px;font-weight:500}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.ver{justify-content:center;margin-top:-14px!important}
 .langs{display:flex;justify-content:center;gap:4px;margin-top:auto!important;padding-top:12px}
 .langs button{width:auto;min-height:44px;padding:8px 12px;background:none;color:var(--mut);font-size:15px;font-weight:500}
 .langs [aria-pressed=true],.hl [aria-pressed=true]{color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-color:var(--link);text-decoration-thickness:2px;text-underline-offset:6px}
@@ -78,7 +79,7 @@ small{display:flex;align-items:center;gap:5px;font-size:15px;line-height:1.4;col
 </style></head><body><main><header class="top"><div id="nav" hidden></div><h1>Foto poklad</h1><div id="hl" class="hl" hidden></div></header><div id="app"></div></main>
 <script src="i18n.js"></script><script src="match.js"></script><script src="qr.js"></script><script src="jsqr.js"></script><script src="share.js"></script>
 <script>
-const app=document.getElementById('app');
+const VERSION=14,app=document.getElementById('app');
 // S = hraná hra a obrazovka; games = moje hry, každá má v databáze vlastný záznam
 let S={game:[],found:{},screen:'home',cur:null,gid:null},games=[],cvr=null,busy=false,msg='',last=null,good=false,pos=null,watch=null,fixes=[],weak=false,lvl=null;
 // IndexedDB: fotky sa do localStorage nemusia zmestiť
@@ -286,7 +287,7 @@ function render(){
   put(el('div',{className:'card stack',style:'padding-bottom:6px'},el('label',{className:'f'},t_('codePh'),c),...(msg?[note()]:[]),btn(t_('openCode'),()=>join(c.value),g?'sec':''),btn(t_('scan'),()=>go('scan'),'sec','scan'),fileBtn(t_('openFile'),'.json,application/json',false,open_,'quiet')));
   const mk=btn(t_('make'),()=>{newGame();go('make')},'quiet'),my=btn(t_('myGames')+' ('+games.length+')',()=>go('games'),'quiet','games');for(const b of[mk,my])b.append(el('span',{className:'go'},icon('next')));
   put(el('div',{className:'card menu'},...(games.length?[my]:[]),mk));
-  put(el('div',{className:'langs'},...langBtns(l=>LANGS[l])));
+  put(el('div',{className:'langs'},...langBtns(l=>LANGS[l])),el('small',{className:'ver',textContent:t_('version',VERSION)}));
  }
 }
 applyLang();render();
